@@ -24,9 +24,9 @@ final class WelcomeWindow {
         window.contentView = content
 
         let symbol = NSImageView()
-        symbol.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: nil)
-        symbol.symbolConfiguration = .init(pointSize: 25, weight: .semibold)
-        symbol.contentTintColor = .controlAccentColor
+        symbol.image = NSApp.applicationIconImage
+        symbol.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        symbol.heightAnchor.constraint(equalToConstant: 52).isActive = true
         let title = NSTextField(labelWithString: "Murmur")
         title.font = .systemFont(ofSize: 29, weight: .semibold)
         let heading = NSStackView(views: [symbol, title])

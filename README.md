@@ -47,7 +47,7 @@ This builds the transcription and model-loader fixtures and runs them with netwo
 ## Contribute
 
 1. Create a branch for a focused change, for example `git switch -c feature/short-description`.
-2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system diagram](design/system.excalidraw) when adding a feature. Update the relevant spec with behavior and acceptance criteria. Update this README when setup, runtime, deployment, or contribution steps change.
+2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system diagram](design/system.excalidraw) when adding a feature. Update the relevant spec with behavior and acceptance criteria. After changing `design/logo.svg`, run `bash scripts/make-icon.sh` to rebuild the app icon. Update this README when setup, runtime, deployment, or contribution steps change.
 3. Run the checks below from the repository root after setup.
 
    ```sh
