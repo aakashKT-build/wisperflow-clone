@@ -9,7 +9,7 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 ## Confirmed direction
 
 - Build a personal macOS Apple Silicon dictation tool using TinyASR for recognition and Blood as the application language.
-- Use a global push-to-talk shortcut. Hold it to capture speech and release it to send the captured audio to TinyASR.
+- Use a global push-to-talk shortcut with no fixed recording duration. Hold it to capture speech and release it to send the captured audio to TinyASR.
 - Plan the first runnable version from the shared conversation. This repository starts with the PRD, feature specs, and system design. [Shared discussion](https://chatgpt.com/share/6b37c471-1fc4-83ee-8bee-a42272346e7c)
 
 ## Proposed v0.1 scope
@@ -19,7 +19,7 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 3. Paste the final transcript once into the original focused field when the target can still be verified. Provide a local preview and explicit copy action when automatic insertion is unavailable or skipped.
 4. Keep audio and transcript data in memory, with no app-managed history, telemetry, or audio files. The system clipboard and destination app may retain text the user chooses to insert or copy. Make that behavior clear in setup instructions.
 
-The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Start with a 60-second recording cap. If the cap is reached, stop capture and wait for release to transcribe. Make the shortcut overrideable at launch and treat Option+Space as the suggested default, pending a conflict check. Live partials, rewriting, custom vocabulary, other languages, a menu-bar UI, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
+The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Make the shortcut overrideable at launch and treat Option+Space as the suggested default, pending a conflict check. Live partials, rewriting, custom vocabulary, other languages, a menu-bar UI, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
 
 ## Feature specs
 
