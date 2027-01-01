@@ -1,6 +1,6 @@
 # Gossip system design
 
-How speech becomes text in version 0.3.0. Everything runs on your Mac, without network calls.
+How speech becomes text in version 0.3.1. Everything runs on your Mac, without network calls.
 
 ![The Swift app records speech and sends it to the Blood core, which runs TinyASR and returns text. The Swift app formats the text and pastes it into the destination app, or keeps it for viewing and copying.](design/system.svg)
 

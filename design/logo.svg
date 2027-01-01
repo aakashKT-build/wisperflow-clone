@@ -4,7 +4,7 @@
 <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="760" cy="960" r="420"><stop offset="0" stop-color="#FFE3EC" stop-opacity=".3"/><stop offset="1" stop-color="#FFE3EC" stop-opacity="0"/></radialGradient>
 <radialGradient id="gloss" gradientUnits="userSpaceOnUse" cx="330" cy="70" r="560"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".6"/><stop offset=".45" stop-color="#FFF0F5" stop-opacity=".22"/><stop offset="1" stop-color="#FFE3EC" stop-opacity="0"/></radialGradient>
 <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset=".5" stop-color="#D9789A" stop-opacity=".15"/><stop offset="1" stop-color="#D9789A" stop-opacity=".35"/></linearGradient>
-<linearGradient id="bar" gradientUnits="userSpaceOnUse" x1="0" y1="230" x2="0" y2="793"><stop offset="0" stop-color="#5A1E3A"/><stop offset="1" stop-color="#3D1027"/></linearGradient>
+<linearGradient id="bar" gradientUnits="userSpaceOnUse" x1="0" y1="230" x2="0" y2="793"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#000000"/></linearGradient>
 <clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
 </defs>
 <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
