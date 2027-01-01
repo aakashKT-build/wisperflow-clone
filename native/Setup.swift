@@ -236,7 +236,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
                     state.pasteAllowed
                         ? "Your words appear where the cursor is."
                         : "Automatic paste is off. After you speak, choose Copy Last Transcript from the menu bar and press ⌘V.",
-                    "Murmur stays in the menu bar. Look for the microphone at the top of the screen."]
+                    "Murmur keeps running in the Dock and the menu bar. Click its Dock icon to open it."]
         }
     }
 

@@ -22,8 +22,6 @@
     <string>11</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
-    <key>LSUIElement</key>
-    <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Murmur records audio while you hold your dictation shortcut and transcribes it on this Mac.</string>
 </dict>

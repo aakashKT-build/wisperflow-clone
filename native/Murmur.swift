@@ -137,6 +137,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenu()
+        setupMainMenu()
         if CommandLine.arguments.contains("--preview-indicator") {
             indicator.show("Recording", icon: "mic.fill", recording: true)
             indicator.level(0.32)
@@ -165,6 +166,21 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    /// A Dock app needs a main menu for the standard keyboard shortcuts.
+    private func setupMainMenu() {
+        let main = NSMenu()
+        for (title, items) in [
+            ("Murmur", [("Quit Murmur", #selector(NSApplication.terminate(_:)), "q")]),
+            ("Edit", [("Copy", #selector(NSText.copy(_:)), "c"), ("Select All", #selector(NSText.selectAll(_:)), "a")]),
+            ("Window", [("Close", #selector(NSWindow.performClose(_:)), "w")])
+        ] {
+            let submenu = NSMenu(title: title)
+            for (name, action, key) in items { submenu.addItem(withTitle: name, action: action, keyEquivalent: key) }
+            main.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+        }
+        NSApp.mainMenu = main
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -635,7 +651,7 @@ enum MurmurMain {
             return
         }
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         let delegate = MurmurApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
