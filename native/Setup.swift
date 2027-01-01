@@ -71,7 +71,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 430),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
-        window.title = "Set Up Murmur"
+        window.title = "Set Up Gossip"
         window.isReleasedWhenClosed = false
         window.delegate = self
         let content = NSView()
@@ -199,10 +199,10 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
     private var heading: String {
         switch plan[index] {
-        case .move: return "Move Murmur to Applications"
-        case .microphone: return "Let Murmur hear you"
+        case .move: return "Move Gossip to Applications"
+        case .microphone: return "Let Gossip hear you"
         case .tryIt: return "Say your first words"
-        case .paste: return "Let Murmur type for you"
+        case .paste: return "Let Gossip type for you"
         case .done: return "You’re ready"
         }
     }
@@ -210,33 +210,33 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     private func body(_ state: SetupState) -> [String] {
         switch plan[index] {
         case .move:
-            return ["Murmur is running from outside your Applications folder. Permissions you give this copy may stop working when it moves.",
-                    "1. Quit Murmur from the microphone in the menu bar.",
-                    "2. Drag Murmur into Applications.",
+            return ["Gossip is running from outside your Applications folder. Permissions you give this copy may stop working when it moves.",
+                    "1. Quit Gossip from the microphone in the menu bar.",
+                    "2. Drag Gossip into Applications.",
                     "3. Open it from there."]
         case .microphone:
             return [state.microphoneDenied
-                        ? "Microphone access is off. Open the settings page and turn on Murmur."
+                        ? "Microphone access is off. Open the settings page and turn on Gossip."
                         : "Click the button, then choose Allow when macOS asks.",
                     "Your voice is turned into text on this Mac. Nothing is sent anywhere."]
         case .tryIt:
             return ["Keep this window in front. Hold the key below, say a sentence, then let go."]
         case .paste:
             let grant = state.pastePerApp
-                ? ["2. Click +, choose Murmur, then click Choose Apps.",
+                ? ["2. Click +, choose Gossip, then click Choose Apps.",
                    "3. Add each app you write in, such as your browser, and set it to At Any Time. Ask First is not enough."]
-                : ["2. Turn on Murmur. If it is not listed, click + and choose it from Applications.",
+                : ["2. Turn on Gossip. If it is not listed, click + and choose it from Applications.",
                    "3. Come back here. This window moves on by itself."]
             return ["1. Click the button to open \(state.pastePage)."] + grant
         case .done:
             let key = state.shortcut.map { shortcuts[$0] } ?? "your shortcut"
             return [state.microphoneAllowed
                         ? "Click where you want to write, hold \(key), speak, then let go."
-                        : "The microphone is still off, so Murmur cannot hear you yet. Open Murmur again to turn it on.",
+                        : "The microphone is still off, so Gossip cannot hear you yet. Open Gossip again to turn it on.",
                     state.pasteAllowed
                         ? "Your words appear where the cursor is."
                         : "Automatic paste is off. After you speak, choose Copy Last Transcript from the menu bar and press ⌘V.",
-                    "Murmur keeps running in the Dock and the menu bar. Click its Dock icon to open it."]
+                    "Gossip keeps running in the Dock and the menu bar. Click its Dock icon to open it."]
         }
     }
 
@@ -257,7 +257,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             next.title = state.transcript == nil ? "Skip for Now" : "Continue"
         case .paste:
             action.title = "Open System Settings…"
-            note.stringValue = "Already on, but still waiting here? Remove Murmur with − and add it again. macOS can treat an updated Murmur as a new app."
+            note.stringValue = "Already on, but still waiting here? Remove Gossip with − and add it again. macOS can treat an updated Gossip as a new app."
             next.title = state.pasteAllowed ? "Continue" : "Skip for Now"
         case .done: next.title = "Done"
         }

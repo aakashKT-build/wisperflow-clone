@@ -1,10 +1,10 @@
 #!/bin/bash
-# Regenerates native/Murmur.icns after design/logo.svg changes.
+# Regenerates native/Gossip.icns after design/logo.svg changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scratch="$(mktemp -d "${TMPDIR:-/tmp}/murmur-icon.XXXXXX")"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/gossip-icon.XXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
-mkdir "$scratch/Murmur.iconset"
+mkdir "$scratch/Gossip.iconset"
 cat > "$scratch/render.swift" <<'SWIFT'
 import AppKit
 let logo = NSImage(contentsOfFile: CommandLine.arguments[1])!
@@ -23,5 +23,5 @@ for points in [16, 32, 128, 256, 512] {
     }
 }
 SWIFT
-xcrun swift "$scratch/render.swift" design/logo.svg "$scratch/Murmur.iconset"
-iconutil -c icns "$scratch/Murmur.iconset" -o native/Murmur.icns
+xcrun swift "$scratch/render.swift" design/logo.svg "$scratch/Gossip.iconset"
+iconutil -c icns "$scratch/Gossip.iconset" -o native/Gossip.icns

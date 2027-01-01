@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up Murmur</title>
+<title>Set up Gossip</title>
 <style>
   :root { color-scheme: light dark; font: 17px/1.6 system-ui, sans-serif; }
   body { margin: 0 auto; max-width: 47rem; padding: 2rem 1.25rem 4rem; }
@@ -15,8 +15,8 @@
 </head>
 <body>
 <main>
-<h1>Set up Murmur</h1>
-<p>Murmur guides you through setup when you first open it. This page explains each step and how to fix common problems.</p>
+<h1>Set up Gossip</h1>
+<p>Gossip guides you through setup when you first open it. This page explains each step and how to fix common problems.</p>
 <nav aria-label="On this page">
 <ul>
 <li><a href="#install">Install and open</a></li>
@@ -28,18 +28,18 @@
 </ul>
 </nav>
 <h2 id="install">Install and open</h2>
-<p>On an Apple Silicon Mac with macOS 15 or later, open the Murmur disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. If you used the app under its earlier name, LocalFlow, quit it so that both do not answer the same shortcut.</p>
+<p>On an Apple Silicon Mac with macOS 15 or later, open the Gossip disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. If you used the app under an earlier name, quit that copy so that both do not answer the same shortcut.</p>
 <p>If macOS blocks the first launch, see <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac">Apple’s instructions for opening an app from an unknown developer</a>.</p>
-<p>Setup opens on the first launch and shows only the steps you still need. You can skip a step. Once setup is finished, Murmur starts without opening a window. Click its icon in the Dock to open it, or use the menu-bar microphone. To keep the icon there when Murmur is closed, right-click it and choose <strong>Options → Keep in Dock</strong>. Setup returns if a permission goes missing.</p>
+<p>Setup opens on the first launch and shows only the steps you still need. You can skip a step. Once setup is finished, Gossip starts without opening a window. Click its icon in the Dock to open it, or use the menu-bar microphone. To keep the icon there when Gossip is closed, right-click it and choose <strong>Options → Keep in Dock</strong>. Setup returns if a permission goes missing.</p>
 <h2 id="microphone">Allow the microphone</h2>
-<p>Click <strong>Allow Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. Setup moves on when access is on. If you declined earlier, the button opens the Microphone settings page, where you can turn on Murmur.</p>
+<p>Click <strong>Allow Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. Setup moves on when access is on. If you declined earlier, the button opens the Microphone settings page, where you can turn on Gossip.</p>
 <h2 id="record">Say your first words</h2>
 <p>Keep the setup window in front. Hold the key it shows, say a sentence, then let go. Your words appear in the window. You can choose another key from the list.</p>
 <h2 id="paste">Turn on automatic paste</h2>
 <p>Click <strong>Open System Settings…</strong>. The page you need depends on your version of macOS, and setup names the right one.</p>
 <ul>
-<li><strong>Accessibility</strong> or <strong>Device Control and Data Access</strong>: turn on Murmur. If it is not listed, click <strong>+</strong> and choose it from Applications. Setup moves on by itself.</li>
-<li><strong>System &amp; App Protection Override</strong>: click <strong>+</strong>, choose Murmur, then click <strong>Choose Apps</strong>. Add each app you write in and set it to <strong>At Any Time</strong>. Return to setup and click <strong>Continue</strong>. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
+<li><strong>Accessibility</strong> or <strong>Device Control and Data Access</strong>: turn on Gossip. If it is not listed, click <strong>+</strong> and choose it from Applications. Setup moves on by itself.</li>
+<li><strong>System &amp; App Protection Override</strong>: click <strong>+</strong>, choose Gossip, then click <strong>Choose Apps</strong>. Add each app you write in and set it to <strong>At Any Time</strong>. Return to setup and click <strong>Continue</strong>. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
 </ul>
 <p>To test it, click in a blank TextEdit document, hold the shortcut, speak, then release. Stay in the same document until the text appears.</p>
 <h2 id="format">Dictate lists and quotes</h2>
@@ -52,15 +52,15 @@
 <dt><strong>Holding Fn opens the emoji picker or changes the keyboard language</strong></dt>
 <dd>Open <strong>System Settings → Keyboard</strong> and set <strong>Press 🌐 key to</strong> to <strong>Do Nothing</strong>. If your keyboard has no Fn key, choose another shortcut.</dd>
 <dt><strong>The shortcut does nothing</strong></dt>
-<dd>Choose <strong>Open Murmur…</strong> from the menu-bar microphone and click <strong>Start Recording</strong>. If that works, choose another shortcut under <strong>Hold to talk</strong> in that window, or under <strong>Push-to-Talk Shortcut</strong> in the menu-bar microphone.</dd>
-<dt><strong>Recording starts, but Murmur hears no speech</strong></dt>
+<dd>Choose <strong>Open Gossip…</strong> from the menu-bar microphone and click <strong>Start Recording</strong>. If that works, choose another shortcut under <strong>Hold to talk</strong> in that window, or under <strong>Push-to-Talk Shortcut</strong> in the menu-bar microphone.</dd>
+<dt><strong>Recording starts, but Gossip hears no speech</strong></dt>
 <dd>Check that the input meter moves while you speak. Check the selected input device in <strong>System Settings → Sound → Input</strong> and try again.</dd>
 <dt><strong>Paste works in TextEdit but not in ChatGPT, Claude, or a browser</strong></dt>
-<dd>If macOS asks you to choose apps, add that app to Murmur’s permissions and set it to <strong>At Any Time</strong>. Click in the message box before you hold the shortcut, release all the shortcut keys, and stay in the same window until transcription finishes.</dd>
+<dd>If macOS asks you to choose apps, add that app to Gossip’s permissions and set it to <strong>At Any Time</strong>. Click in the message box before you hold the shortcut, release all the shortcut keys, and stay in the same window until transcription finishes.</dd>
 <dt><strong>Paste stopped working after an update</strong></dt>
-<dd>macOS can treat an updated Murmur as a new app, even while its switch looks on. Remove Murmur from the permission list with <strong>−</strong>, then add it again with <strong>+</strong>.</dd>
+<dd>macOS can treat an updated Gossip as a new app, even while its switch looks on. Remove Gossip from the permission list with <strong>−</strong>, then add it again with <strong>+</strong>.</dd>
 <dt><strong>The transcript appears, but the target stays blank</strong></dt>
-<dd>Check the paste permission for that app, then retry in a blank TextEdit document. If the cursor moves before transcription finishes or Murmur cannot identify the original field, use <strong>Copy Last Transcript</strong> in the menu bar and paste with <kbd>⌘V</kbd>.</dd>
+<dd>Check the paste permission for that app, then retry in a blank TextEdit document. If the cursor moves before transcription finishes or Gossip cannot identify the original field, use <strong>Copy Last Transcript</strong> in the menu bar and paste with <kbd>⌘V</kbd>.</dd>
 </dl>
 <p>To reopen this walkthrough, choose <strong>Setup Guide</strong> from the menu-bar microphone.</p>
 </main>

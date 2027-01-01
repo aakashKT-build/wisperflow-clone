@@ -1,8 +1,8 @@
-<p align="center"><img src="design/logo.svg" width="160" alt="Murmur logo: a microphone with sound waves on both sides"></p>
+<p align="center"><img src="design/logo.svg" width="160" alt="Gossip logo: a microphone with sound waves on both sides"></p>
 
-<h1 align="center">Murmur</h1>
+<h1 align="center">Gossip</h1>
 
-Murmur is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline. See [how it works](SYSTEM_DESIGN.md).
+Gossip is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline. See [how it works](SYSTEM_DESIGN.md).
 
 ## Set up a development environment
 
@@ -22,11 +22,11 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 You need an Apple Silicon Mac with macOS 15 or later. There is no public download yet, so [build the disk image](#build-and-deploy-a-preview) first.
 
-### 1. Move Murmur to Applications
+### 1. Move Gossip to Applications
 
-Open `Murmur-0.2.3-arm64.dmg` and drag **Murmur** into **Applications**. Then open it from there. If macOS blocks the first launch, follow [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
+Open `Gossip-0.3.0-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there. If macOS blocks the first launch, follow [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
 
-<img src="docs/images/install.png" width="520" alt="Drag the Murmur icon onto the Applications folder">
+<img src="docs/images/install.png" width="520" alt="Drag the Gossip icon onto the Applications folder">
 
 ### 2. Follow the setup window
 
@@ -38,13 +38,13 @@ Setup shows one step at a time and moves on when macOS reports a permission. The
 
 ### 3. Dictate
 
-Click where you want to write, hold **Fn**, speak, then let go. This indicator shows while Murmur listens, and your words appear at the cursor.
+Click where you want to write, hold **Fn**, speak, then let go. This indicator shows while Gossip listens, and your words appear at the cursor.
 
 <img src="docs/images/recording.png" width="228" alt="Recording indicator with a microphone and a moving wave">
 
-After setup, Murmur starts without a window and stays in the Dock and the menu bar. Setup returns only when a permission is missing. For lists, quotes and troubleshooting, choose **Setup Guide** from the menu-bar microphone or read the [setup walkthrough](docs/setup.html).
+After setup, Gossip starts without a window and stays in the Dock and the menu bar. Setup returns only when a permission is missing. For lists, quotes and troubleshooting, choose **Setup Guide** from the menu-bar microphone or read the [setup walkthrough](docs/setup.html).
 
-macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Murmur from the permission list with − and add it again.
+macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Gossip from the permission list with − and add it again.
 
 ## Build and deploy a preview
 
@@ -54,12 +54,12 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Murmur-0.2.3-arm64.dmg`. It signs with a certificate named **Murmur Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Murmur needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Gossip-0.3.0-arm64.dmg`. It signs with a certificate named **Gossip Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Gossip needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
 
 To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
-bash scripts/check-macos-app.sh "/Volumes/Murmur/Murmur.app"
+bash scripts/check-macos-app.sh "/Volumes/Gossip/Gossip.app"
 ```
 
 The packaged-app check verifies the app's signature and runs speech, silence, and repeat recognition with networking denied. For a desktop test, follow the install steps and check the recording waveform, release-to-transcribe behavior, and preview and paste in TextEdit.

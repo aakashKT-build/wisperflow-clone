@@ -5,24 +5,24 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>Murmur</string>
+    <string>Gossip</string>
     <key>CFBundleIconFile</key>
-    <string>Murmur</string>
+    <string>Gossip</string>
     <key>CFBundleIdentifier</key>
-    <string>com.murmur.dictation</string>
+    <string>com.gossip.dictation</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Murmur</string>
+    <string>Gossip</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.3</string>
+    <string>0.3.0</string>
     <key>CFBundleVersion</key>
-    <string>13</string>
+    <string>14</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Murmur records audio while you hold your dictation shortcut and transcribes it on this Mac.</string>
+    <string>Gossip records audio while you hold your dictation shortcut and transcribes it on this Mac.</string>
 </dict>
 </plist>
