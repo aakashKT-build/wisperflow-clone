@@ -1,0 +1,51 @@
+namespace localflow.transcription
+
+/// Write a UTF-8 result with a NUL terminator. Return the full byte count.
+priv fn write_result(text: str, mut out: [u8]) -> i64 {
+    if out.len() > 0 {
+        let count = std.num.min(text.len(), out.len() - 1)
+        for index in 0..count {
+            out[index] = text.byte(index)
+        }
+        out[count] = 0u8
+    }
+    text.len().to_i64()
+}
+
+@export("lf_model_open")
+pub fn desktop_open(speech: std.ffi.CStr, vad: std.ffi.CStr, mut out: [u8]) -> u64 {
+    provide { TinyAsr } {
+        match move load_model(speech, vad) {
+            .Ok(model) => model.raw,
+            .Err(message) => {
+                let _ = write_result(message, mut out)
+                0u64
+            }
+        }
+    }
+}
+
+@export("lf_model_close")
+pub fn desktop_close(handle: u64) {
+    provide { TinyAsr } {
+        close_model(Model { raw: handle })
+    }
+}
+
+@export("lf_transcribe")
+pub fn desktop_transcribe(handle: u64, samples: [f32], mut out: [u8]) -> i64 {
+    provide { TinyAsr } {
+        let result: Option<Result<str, str>> = try transcribe_recording(Model { raw: handle }, samples)
+        match move result {
+            .Some(.Ok(text)) => write_result(text, mut out),
+            .Some(.Err(message)) => {
+                let _ = write_result(message, mut out)
+                -1i64
+            },
+            .None => {
+                let _ = write_result("TinyASR returned invalid transcript data.", mut out)
+                -1i64
+            }
+        }
+    }
+}

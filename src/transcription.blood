@@ -1,26 +1,5 @@
 namespace localflow.transcription
 
-// Local English speech recognition through the TinyASR recorded-audio C API.
-// See tests/tinyasr/smoke.blood for the C signatures and verified call sequence.
-
-// load_model
-// Take the speech model and VAD file paths and check the library version against
-// the installed model assets. Load one model for the app to reuse. Surface the
-// native diagnostic if loading fails.
-
-// transcribe_recording
-// Take a loaded model and normalized mono 16 kHz float PCM. Return an empty
-// transcript for empty input. For each recording, open an English file session,
-// feed chunks, and drain the output after each push and after finish.
-// Copy each native string before reading the next batch. Join words using the
-// join flag and release the session on both success and error.
-
-// close_model
-// Release the loaded model once all transcription work has finished.
-
-
-namespace localflow.transcription
-
 @repr(transparent)
 pub struct Model {
     priv raw: u64
@@ -30,6 +9,11 @@ pub extern service TinyAsr {
     fn version() -> u32 = "tinyasr_version"
     fn load(speech: std.ffi.CStr, vad: std.ffi.CStr, mut error: [u8]) -> Option<Model> = "tinyasr_load_file"
     fn free(move model: Model) = "tinyasr_free"
+    fn open(model: Model, language: std.ffi.CStr, beam: u32, mut error: [u8]) -> Option<Recording> = "tinyasr_file_new"
+    fn push(recording: Recording, samples: [f32]) = "tinyasr_file_push"
+    fn finish(recording: Recording) = "tinyasr_file_finish"
+    fn next(recording: Recording) -> Option<std.ffi.CStr> = "tinyasr_file_next"
+    fn close(recording: Recording) = "tinyasr_file_free"
 }
 
 pub fn load_model(speech_path: std.ffi.CStr, vad_path: std.ffi.CStr) -> Result<Model, str>
@@ -60,4 +44,62 @@ needs { TinyAsr } {
 /// Release the model after all transcription sessions have finished.
 pub fn close_model(move model: Model) needs { TinyAsr } {
     TinyAsr.free(move model)
+}
+
+@repr(transparent)
+@derive(Copy)
+pub struct Recording {
+    priv raw: u64
+}
+
+@derive(std.Json)
+priv struct Word {
+    text: str
+    join: Option<bool>
+}
+
+priv fn drain(recording: Recording, mut transcript: str)
+needs { TinyAsr } fails { std.Malformed, std.json.Bad } {
+    while TinyAsr.next(recording) is .Some(batch) {
+        let words = std.json.decode<Vec<Word>>(batch.to_str()?)?
+        for word in words {
+            if !transcript.is_empty() && !(word.join ?? false) {
+                transcript.push(" ")
+            }
+            transcript.push(word.text)
+        }
+    }
+}
+
+/// Decode one complete, normalized mono 16 kHz recording on the caller's worker.
+pub fn transcribe_recording(model: Model, samples: [f32]) -> Result<str, str>
+needs { TinyAsr } fails { std.Malformed, std.json.Bad } {
+    if samples.is_empty() { return .Ok("") }
+    let error = Vec.filled<u8>(512, 0u8)
+    let .Some(recording) = TinyAsr.open(model, c"en", 0u32, mut error.items.slice_mut(0, 512)) else {
+        return .Err(native_message(error.view_of(), "TinyASR could not start a recording session."))
+    }
+    defer TinyAsr.close(recording)
+
+    let transcript = ""
+    let offset: u64 = 0
+    while offset < samples.len() {
+        let end = std.num.min(offset + 16000, samples.len())
+        TinyAsr.push(recording, samples[offset..end])
+        drain(recording, mut transcript)?
+        offset = end
+    }
+    TinyAsr.finish(recording)
+    drain(recording, mut transcript)?
+    .Ok(move transcript)
+}
+
+priv fn native_message(error: [u8], fallback: str) -> str {
+    let end: u64 = 0
+    while end < error.len() && error[end] != 0 {
+        end += 1
+    }
+    let message = std.text.from_utf8_slice(error[0..end]) ?? ""
+    if message.is_empty() { return fallback.clone() }
+    message
 }

@@ -1,0 +1,464 @@
+import AppKit
+import AVFoundation
+import ApplicationServices
+import Carbon
+
+struct LocalFlowError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+/// Owns the TinyASR model. The app calls it only on its serial inference queue.
+final class Recognition {
+    private var handle: UInt64 = 0
+
+    func load() throws {
+        guard handle == 0 else { return }
+        guard let speech = Bundle.main.url(forResource: "en-ru-uk", withExtension: "tzf"),
+              let vad = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx")
+        else { throw LocalFlowError("The LocalFlow app is missing its speech model.") }
+
+        var output = [UInt8](repeating: 0, count: 2048)
+        _ = blood_thread_enter()
+        defer { blood_thread_leave() }
+        handle = output.withUnsafeMutableBufferPointer { buffer in
+            speech.path.withCString { speechPath in
+                vad.path.withCString { vadPath in
+                    lf_model_open(speechPath, vadPath, buffer.baseAddress, buffer.count)
+                }
+            }
+        }
+        try checkTrap()
+        guard handle != 0 else { throw LocalFlowError(message(output)) }
+    }
+
+    func transcribe(_ samples: [Float]) throws -> String {
+        guard !samples.isEmpty else { return "" }
+        guard handle != 0 else { throw LocalFlowError("The speech model has not loaded.") }
+        _ = blood_thread_enter()
+        defer { blood_thread_leave() }
+        let initialCapacity = 8192 + samples.count / 16
+        var output = [UInt8](repeating: 0, count: initialCapacity)
+
+        func run(_ output: inout [UInt8]) throws -> Int {
+            let size = output.withUnsafeMutableBufferPointer { buffer in
+                samples.withUnsafeBufferPointer { pcm in
+                    lf_transcribe(handle, pcm.baseAddress, pcm.count, buffer.baseAddress, buffer.count)
+                }
+            }
+            try checkTrap()
+            if size < 0 { throw LocalFlowError(message(output)) }
+            return Int(size)
+        }
+        var size = try run(&output)
+        if size >= output.count {
+            output = [UInt8](repeating: 0, count: size + 1)
+            size = try run(&output)
+            guard size < output.count else { throw LocalFlowError("The transcript changed during decoding.") }
+        }
+        return String(decoding: output.prefix(size), as: UTF8.self)
+    }
+
+    deinit {
+        if handle != 0 {
+            _ = blood_thread_enter()
+            lf_model_close(handle)
+            blood_thread_leave()
+        }
+    }
+
+    private func checkTrap() throws {
+        if blood_last_trap_code() != 0 {
+            let detail = blood_last_trap_msg().map { String(cString: $0) } ?? "The inference runtime stopped."
+            throw LocalFlowError(detail)
+        }
+    }
+
+    private func message(_ output: [UInt8]) -> String {
+        let text = String(decoding: output.prefix(while: { $0 != 0 }), as: UTF8.self)
+        return text.isEmpty ? "TinyASR could not process the recording." : text
+    }
+}
+
+private struct Shortcut {
+    let title: String
+    let modifiers: UInt32
+    static let all = [
+        Shortcut(title: "⌥ Space", modifiers: UInt32(optionKey)),
+        Shortcut(title: "⌃⌥ Space", modifiers: UInt32(controlKey | optionKey)),
+        Shortcut(title: "⌃⇧ Space", modifiers: UInt32(controlKey | shiftKey))
+    ]
+}
+
+final class LocalFlowApp: NSObject, NSApplicationDelegate {
+    private enum State { case loading, idle, recording, processing, finishing, unavailable }
+    private var state = State.loading
+    private let recognition = Recognition()
+    private let worker = DispatchQueue(label: "localflow.transcription", qos: .userInitiated)
+    private let indicator = RecordingPanel()
+    private var recorder: Recorder?
+    private var target: PasteTarget?
+    private var recovery: String?
+    private var copyItem: NSMenuItem!
+    private var previewItem: NSMenuItem!
+    private var statusLabel: NSMenuItem!
+    private var shortcuts: [NSMenuItem] = []
+    private var statusItem: NSStatusItem!
+    private var shortcutIndex: Int?
+    private var hotkey: EventHotKeyRef?
+    private var eventHandler: EventHandlerRef?
+    private var registrationID: UInt32 = 0
+    private var keyHeld = false
+    private var meterTimer: Timer?
+    private var hideTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setupMenu()
+        if CommandLine.arguments.contains("--preview-indicator") {
+            indicator.show("Recording", icon: "mic.fill", recording: true)
+            indicator.level(0.32)
+            return
+        }
+        installShortcuts()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(interrupted),
+                                                          name: NSWorkspace.willSleepNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(interrupted),
+                                                          name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
+                                               name: .AVAudioEngineConfigurationChange, object: nil)
+        setStatus("Loading speech model")
+        worker.async {
+            let result = Result { try self.recognition.load() }
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    self.state = .idle
+                    self.setStatus(self.shortcutIndex.map { "Hold \(Shortcut.all[$0].title) to dictate" } ?? "Choose a shortcut")
+                case .failure(let error):
+                    self.state = .unavailable
+                    self.setStatus(error.localizedDescription)
+                    self.flash("Model unavailable", icon: "exclamationmark.triangle")
+                }
+            }
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Give an in-flight clipboard restoration time to complete before exiting.
+        if state == .finishing {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
+        return .terminateNow
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        recorder?.cancel()
+        if let hotkey { UnregisterEventHotKey(hotkey) }
+        if let eventHandler { RemoveEventHandler(eventHandler) }
+    }
+
+    private func setupMenu() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        statusItem.button?.toolTip = "LocalFlow"
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        statusLabel = NSMenuItem(title: "LocalFlow", action: nil, keyEquivalent: "")
+        menu.addItem(statusLabel)
+
+        let shortcutMenu = NSMenu()
+        for (index, shortcut) in Shortcut.all.enumerated() {
+            let item = NSMenuItem(title: shortcut.title, action: #selector(selectShortcut(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            shortcutMenu.addItem(item)
+            shortcuts.append(item)
+        }
+        let shortcutItem = NSMenuItem(title: "Push-to-Talk Shortcut", action: nil, keyEquivalent: "")
+        menu.addItem(shortcutItem)
+        menu.setSubmenu(shortcutMenu, for: shortcutItem)
+
+        previewItem = NSMenuItem(title: "Preview Last Transcript…", action: #selector(previewTranscript), keyEquivalent: "")
+        previewItem.target = self
+        previewItem.isEnabled = false
+        menu.addItem(previewItem)
+        copyItem = NSMenuItem(title: "Copy Last Transcript", action: #selector(copyTranscript), keyEquivalent: "")
+        copyItem.target = self
+        copyItem.isEnabled = false
+        menu.addItem(copyItem)
+        let access = NSMenuItem(title: "Enable Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
+        access.target = self
+        menu.addItem(access)
+        let microphone = NSMenuItem(title: "Microphone Privacy Settings…", action: #selector(openMicrophoneSettings), keyEquivalent: "")
+        microphone.target = self
+        menu.addItem(microphone)
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: "Quit LocalFlow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApplication.shared
+        menu.addItem(quit)
+        statusItem.menu = menu
+    }
+
+    private func installShortcuts() {
+        var types = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))
+        ]
+        let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
+            guard let event, let userData else { return OSStatus(eventNotHandledErr) }
+            let app = Unmanaged<LocalFlowApp>.fromOpaque(userData).takeUnretainedValue()
+            var identifier = EventHotKeyID()
+            let status = GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
+                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &identifier)
+            guard status == noErr, identifier.signature == 0x4C464C57, identifier.id == app.registrationID
+            else { return OSStatus(eventNotHandledErr) }
+            app.shortcutEvent(down: GetEventKind(event) == UInt32(kEventHotKeyPressed))
+            return noErr
+        }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
+        guard result == noErr else { return }
+        let saved = UserDefaults.standard.integer(forKey: "shortcut")
+        for index in [saved] + Shortcut.all.indices.filter({ $0 != saved }) where Shortcut.all.indices.contains(index) {
+            if registerShortcut(index) { return }
+        }
+    }
+
+    private func registerShortcut(_ index: Int) -> Bool {
+        guard eventHandler != nil else { return false }
+        if index == shortcutIndex { return true }
+        var candidate: EventHotKeyRef?
+        let identifier = EventHotKeyID(signature: 0x4C464C57, id: UInt32(index + 1))
+        let status = RegisterEventHotKey(UInt32(kVK_Space), Shortcut.all[index].modifiers,
+                                         identifier, GetApplicationEventTarget(), 0, &candidate)
+        guard status == noErr, let candidate else { return false }
+        if let hotkey { UnregisterEventHotKey(hotkey) }
+        hotkey = candidate
+        registrationID = identifier.id
+        shortcutIndex = index
+        keyHeld = false
+        for item in shortcuts { item.state = item.tag == index ? .on : .off }
+        return true
+    }
+
+    @objc private func selectShortcut(_ sender: NSMenuItem) {
+        guard state == .idle || state == .loading else { return }
+        if registerShortcut(sender.tag) {
+            UserDefaults.standard.set(sender.tag, forKey: "shortcut")
+            if state == .idle { setStatus("Hold \(Shortcut.all[sender.tag].title) to dictate") }
+        } else {
+            flash("Shortcut in use", icon: "exclamationmark.triangle")
+        }
+    }
+
+    private func shortcutEvent(down: Bool) {
+        guard down != keyHeld else { return }
+        keyHeld = down
+        if down { begin() } else { finish() }
+    }
+
+    private func begin() {
+        guard state == .idle else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: break
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { granted in
+                DispatchQueue.main.async {
+                    self.setStatus(granted ? "Microphone ready. Hold the shortcut again." : "Microphone permission is off")
+                }
+            }
+            flash("Allow microphone", icon: "mic")
+            return
+        default:
+            setStatus("Microphone permission is off")
+            flash("Microphone is off", icon: "mic.slash")
+            return
+        }
+        let recorder = Recorder()
+        let target = PasteTarget.current()
+        do {
+            try recorder.start()
+            self.recorder = recorder
+            self.target = target
+            recovery = nil
+            copyItem.isEnabled = false
+            previewItem.isEnabled = false
+            state = .recording
+            hideTimer?.invalidate()
+            indicator.show("Recording", icon: "mic.fill", recording: true)
+            statusItem.button?.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Recording")
+            setStatus("Recording")
+            meterTimer = Timer.scheduledTimer(withTimeInterval: 0.075, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                self.indicator.level(self.recorder?.level() ?? 0)
+            }
+        } catch {
+            setStatus(error.localizedDescription)
+            flash("Microphone unavailable", icon: "mic.slash")
+        }
+    }
+
+    private func finish() {
+        guard state == .recording, let recorder else { return }
+        self.recorder = nil
+        meterTimer?.invalidate()
+        let destination = target
+        target = nil
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        do {
+            let samples = try recorder.finish()
+            state = .processing
+            indicator.show("Transcribing", icon: "waveform")
+            setStatus("Transcribing")
+            worker.async {
+                let result = Result { try self.recognition.transcribe(samples) }
+                DispatchQueue.main.async { self.receive(result, destination: destination) }
+            }
+        } catch {
+            state = .idle
+            setStatus(error.localizedDescription)
+            flash("Audio capture failed", icon: "exclamationmark.triangle")
+        }
+    }
+
+    private func receive(_ result: Result<String, Error>, destination: PasteTarget?) {
+        state = .idle
+        switch result {
+        case .success(let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            recovery = text
+            copyItem.isEnabled = true
+            previewItem.isEnabled = true
+            if destination?.paste(text, completion: { [weak self] in self?.state = .idle }) == true {
+                state = .finishing
+                setStatus("Paste sent. Copy Last Transcript is available.")
+                flash("Paste sent", icon: "checkmark")
+            } else {
+                setStatus("Transcript ready. Choose Copy Last Transcript.")
+                flash("Ready to copy", icon: "doc.on.doc")
+            }
+        case .success:
+            setStatus("No speech heard")
+            flash("No speech heard", icon: "waveform.slash")
+        case .failure(let error):
+            setStatus(error.localizedDescription)
+            flash("Transcription failed", icon: "exclamationmark.triangle")
+        }
+    }
+
+    @objc private func interrupted() {
+        keyHeld = false
+        guard state == .recording else { return }
+        recorder?.cancel()
+        recorder = nil
+        target = nil
+        meterTimer?.invalidate()
+        state = .idle
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        setStatus("Recording ended when the input changed or the Mac locked.")
+        indicator.hide()
+    }
+
+    @objc private func audioChanged(_ notification: Notification) {
+        guard let engine = notification.object as? AVAudioEngine else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, engine === self.recorder?.engine else { return }
+            self.interrupted()
+        }
+    }
+
+    @objc private func previewTranscript() {
+        guard let recovery else { return }
+        let alert = NSAlert()
+        alert.messageText = "Last Transcript"
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 430, height: 148))
+        let textView = NSTextView(frame: scroll.bounds)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.font = .systemFont(ofSize: 14)
+        textView.string = recovery
+        textView.textContainerInset = NSSize(width: 8, height: 8)
+        textView.isVerticallyResizable = true
+        textView.textContainer?.widthTracksTextView = true
+        scroll.hasVerticalScroller = true
+        scroll.documentView = textView
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Copy")
+        alert.addButton(withTitle: "Close")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { copyTranscript() }
+    }
+
+    @objc private func copyTranscript() {
+        guard let recovery else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(recovery, forType: .string)
+        setStatus("Transcript copied")
+        if state == .idle || state == .finishing {
+            flash("Copied", icon: "checkmark")
+        }
+    }
+
+    @objc private func enablePaste() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        if AXIsProcessTrustedWithOptions(options) && !CGPreflightPostEventAccess() {
+            _ = CGRequestPostEventAccess()
+        }
+        setStatus("Automatic paste needs permission and a supported text field.")
+    }
+
+    @objc private func openMicrophoneSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func setStatus(_ text: String) {
+        statusLabel.title = text
+        statusItem.button?.toolTip = text
+    }
+
+    private func flash(_ text: String, icon: String) {
+        hideTimer?.invalidate()
+        indicator.show(text, icon: icon)
+        hideTimer = Timer.scheduledTimer(withTimeInterval: 1.45, repeats: false) { [weak self] _ in
+            self?.indicator.hide()
+        }
+    }
+}
+
+private func transcribeFixtures(_ paths: [String]) throws {
+    let recognition = Recognition()
+    try recognition.load()
+    for path in paths {
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
+        guard bytes.count % 2 == 0 else { throw LocalFlowError("Expected raw signed little-endian 16-bit audio.") }
+        let samples = bytes.withUnsafeBytes { buffer -> [Float] in
+            stride(from: 0, to: buffer.count, by: 2).map { index in
+                let value = UInt16(buffer[index]) | UInt16(buffer[index + 1]) << 8
+                return Float(Int16(bitPattern: value)) / 32_768
+            }
+        }
+        print(try recognition.transcribe(samples))
+    }
+}
+
+@main
+enum LocalFlowMain {
+    static func main() {
+        if CommandLine.arguments.dropFirst().first == "--transcribe-pcm" {
+            do { try transcribeFixtures(Array(CommandLine.arguments.dropFirst(2))) }
+            catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(1)
+            }
+            return
+        }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let delegate = LocalFlowApp()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
