@@ -28,14 +28,12 @@ enum PasteDelivery {
     case inserted, sent
 }
 
-/// A focused editable field captured when the shortcut goes down.
+/// The paste destination captured when the shortcut goes down. Web-based editors often hide their text field,
+/// so those targets keep the front window instead and receive Command-V.
 struct PasteTarget {
     private let pid: pid_t
     private let field: AXUIElement?
     private let keyboardWindow: CGWindowID?
-
-    static let chatKeyboardPastePreference = "chatKeyboardPaste"
-    private static let chatBundleIdentifier = "com.openai.codex"
 
     // Older SDKs omit the public per-app option. Resolve it only when the runtime provides it.
     private static let targetOption: String? = {
@@ -56,7 +54,8 @@ struct PasteTarget {
     }
 
     static func capture() -> Result<PasteTarget, PasteFailure> {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return .failure(.unsupportedField) }
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != getpid() else { return .failure(.unsupportedField) }
         guard isTrusted(in: app.bundleIdentifier) else {
             return .failure(.permission(app.localizedName ?? "the target app"))
         }
@@ -85,10 +84,6 @@ struct PasteTarget {
             }
             if textRole { break }
             candidate = relatedElement(field, kAXParentAttribute)
-        }
-        guard app.bundleIdentifier == chatBundleIdentifier,
-              UserDefaults.standard.bool(forKey: chatKeyboardPastePreference) else {
-            return .failure(.unsupportedField)
         }
         guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
         guard let window = frontWindow(for: app.processIdentifier) else { return .failure(.unsupportedField) }
@@ -136,16 +131,30 @@ struct PasteTarget {
         }
         switch Self.capture() {
         case .success(let current):
-            let sameField: Bool
-            switch (current.field, field) {
-            case (let first?, let second?): sameField = CFEqual(first, second)
-            case (nil, nil): sameField = true
-            default: sameField = false
+            guard current.pid == pid else { return .failure(.focusChanged) }
+            guard let keyboardWindow else {
+                guard current.keyboardWindow == nil, let field, let now = current.field, CFEqual(now, field)
+                else { return .failure(.focusChanged) }
+                return .success(())
             }
-            return current.pid == pid && current.keyboardWindow == keyboardWindow && sameField
+            guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
+            return Self.frontWindow(for: pid) == keyboardWindow && focusIsCompatible(with: current.field)
                 ? .success(()) : .failure(.focusChanged)
         case .failure(let error): return .failure(error)
         }
+    }
+
+    /// Browser engines can start exposing their fields only after the first query, so focus may move from
+    /// nothing, or from a container, to a field inside it while the user stays in the same place.
+    private func focusIsCompatible(with current: AXUIElement?) -> Bool {
+        guard let field, let current else { return true }
+        var candidate: AXUIElement? = current
+        for _ in 0..<40 {
+            guard let element = candidate else { return false }
+            if CFEqual(element, field) { return true }
+            candidate = Self.relatedElement(element, kAXParentAttribute)
+        }
+        return false
     }
 
     /// Prefer replacing the current selection through Accessibility, with no clipboard traffic.
@@ -164,7 +173,6 @@ struct PasteTarget {
     }
 
     var waitingForKeyboardModifiers: Bool {
-        guard keyboardWindow != nil else { return false }
         let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
         let pressed = CGEventSource.flagsState(.combinedSessionState)
             .union(CGEventSource.flagsState(.hidSystemState))
@@ -180,14 +188,10 @@ struct PasteTarget {
         }
         guard let source = CGEventSource(stateID: .combinedSessionState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false),
+              let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true),
+              let commandUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
         else { return .failure(.insertionFailed) }
-
-        let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true)
-        let commandUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
-        if keyboardWindow != nil && (commandDown == nil || commandUp == nil) {
-            return .failure(.insertionFailed)
-        }
 
         let board = NSPasteboard.general
         let before = board.changeCount
@@ -218,21 +222,16 @@ struct PasteTarget {
             restore()
             return .failure(error)
         }
+        guard !waitingForKeyboardModifiers else {
+            restore()
+            return .failure(.modifiersHeld)
+        }
+        commandDown.flags = .maskCommand
         down.flags = .maskCommand
         up.flags = .maskCommand
-        if let commandDown, let commandUp, keyboardWindow != nil {
-            guard !waitingForKeyboardModifiers else {
-                restore()
-                return .failure(.modifiersHeld)
-            }
-            commandDown.flags = .maskCommand
-            commandUp.flags = []
-            for event in [commandDown, down, up, commandUp] {
-                event.post(tap: .cgSessionEventTap)
-            }
-        } else {
-            down.postToPid(pid)
-            up.postToPid(pid)
+        commandUp.flags = []
+        for event in [commandDown, down, up, commandUp] {
+            event.post(tap: .cgSessionEventTap)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             restore()
