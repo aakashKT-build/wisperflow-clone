@@ -103,7 +103,9 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private lazy var welcome = WelcomeWindow(target: self, microphoneAction: #selector(configureMicrophone),
                                               pasteAction: #selector(enablePaste), recordAction: #selector(toggleRecording),
                                               transcriptAction: #selector(previewTranscript),
-                                              guideAction: #selector(openSetupGuide))
+                                              guideAction: #selector(openSetupGuide),
+                                              shortcutAction: #selector(pickShortcut(_:)),
+                                              shortcuts: Shortcut.all.map(\.title))
     private var recorder: Recorder?
     private var target: Result<PasteTarget, PasteFailure>?
     private var recovery: String?
@@ -277,14 +279,24 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         return true
     }
 
-    @objc private func selectShortcut(_ sender: NSMenuItem) {
+    @objc private func selectShortcut(_ sender: NSMenuItem) { chooseShortcut(sender.tag) }
+    @objc private func pickShortcut(_ sender: NSPopUpButton) { chooseShortcut(sender.indexOfSelectedItem) }
+
+    private func chooseShortcut(_ index: Int) {
+        // Put the picker back on the active shortcut when the choice is refused.
+        defer { updateWelcome() }
         guard state == .idle || state == .loading else { return }
-        if registerShortcut(sender.tag) {
-            UserDefaults.standard.set(sender.tag, forKey: "shortcut")
+        if registerShortcut(index) {
+            UserDefaults.standard.set(index, forKey: "shortcut")
             if state == .idle { setStatus(readyStatus) }
         } else {
             flash("Shortcut in use", icon: "exclamationmark.triangle")
         }
+    }
+
+    /// macOS has its own action for Fn. 0 means Do Nothing; a missing value means the system default.
+    private var fnHasSystemAction: Bool {
+        CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int != 0
     }
 
     private var readyStatus: String {
@@ -545,7 +557,9 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         welcome.update(statusLabel.title,
                        microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
                        canRecord: state == .idle || state == .recording,
-                       recording: state == .recording, hasTranscript: recovery != nil)
+                       recording: state == .recording, hasTranscript: recovery != nil,
+                       shortcut: shortcutIndex, canChangeShortcut: state == .idle || state == .loading,
+                       fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction)
     }
 
     private func flash(_ text: String, icon: String, duration: TimeInterval = 1.45) {

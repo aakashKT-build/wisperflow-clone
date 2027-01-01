@@ -9,11 +9,15 @@ final class WelcomeWindow {
     private let microphoneStatus = NSTextField(labelWithString: "Checking microphone access…")
     private let microphone = NSButton(title: "Set Up Microphone…", target: nil, action: nil)
 
+    private let shortcut = NSPopUpButton()
+    private let shortcutHelp = NSTextField(wrappingLabelWithString: "")
+
     init(target: AnyObject, microphoneAction: Selector, pasteAction: Selector,
-         recordAction: Selector, transcriptAction: Selector, guideAction: Selector) {
+         recordAction: Selector, transcriptAction: Selector, guideAction: Selector,
+         shortcutAction: Selector, shortcuts: [String]) {
         let content = NSView()
         content.translatesAutoresizingMaskIntoConstraints = false
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 485),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 505),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "LocalFlow"
         window.isReleasedWhenClosed = false
@@ -48,10 +52,18 @@ final class WelcomeWindow {
         let pasteActions = NSStackView(views: [paste, guide])
         pasteActions.spacing = 10
 
+        shortcut.addItems(withTitles: shortcuts)
+        shortcut.target = target
+        shortcut.action = shortcutAction
+        shortcut.setAccessibilityLabel("Push-to-talk shortcut")
+        shortcutHelp.font = .systemFont(ofSize: 13)
+        shortcutHelp.textColor = .secondaryLabelColor
+
+        let shortcutStep = step("Hold to talk", views: [shortcut, shortcutHelp])
         let microphoneStep = step("1. Allow the microphone", views: [microphoneStatus, microphone])
         let recordingStep = step("2. Try a recording", views: [recordingActions])
         let pasteStep = step("3. Paste in another app", views: [pasteHelp, pasteActions])
-        let layout = NSStackView(views: [heading, status, microphoneStep, recordingStep, pasteStep])
+        let layout = NSStackView(views: [heading, status, shortcutStep, microphoneStep, recordingStep, pasteStep])
         layout.orientation = .vertical
         layout.alignment = .leading
         layout.spacing = 20
@@ -61,6 +73,8 @@ final class WelcomeWindow {
             layout.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 27),
             layout.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -27),
             layout.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
+            shortcutStep.widthAnchor.constraint(equalTo: layout.widthAnchor),
+            shortcutHelp.widthAnchor.constraint(equalTo: shortcutStep.widthAnchor),
             pasteStep.widthAnchor.constraint(equalTo: layout.widthAnchor),
             pasteHelp.widthAnchor.constraint(equalTo: pasteStep.widthAnchor),
             status.widthAnchor.constraint(equalTo: layout.widthAnchor)
@@ -69,11 +83,17 @@ final class WelcomeWindow {
     }
 
     func update(_ message: String, microphoneAllowed: Bool, canRecord: Bool,
-                recording: Bool, hasTranscript: Bool) {
+                recording: Bool, hasTranscript: Bool,
+                shortcut index: Int?, canChangeShortcut: Bool, fnConflict: Bool) {
         status.stringValue = message
         record.title = recording ? "Stop Recording" : "Start Recording"
         record.isEnabled = canRecord
         transcript.isEnabled = hasTranscript
+        shortcut.selectItem(at: index ?? -1)
+        shortcut.isEnabled = canChangeShortcut
+        shortcutHelp.stringValue = fnConflict
+            ? "macOS may also react to Fn. In System Settings → Keyboard, set “Press 🌐 key to” to Do Nothing."
+            : "Hold, speak, then let go."
         microphoneStatus.stringValue = microphoneAllowed ? "Microphone access is on." : "Allow microphone access to record."
         microphone.title = microphoneAllowed ? "Microphone Settings…" : "Set Up Microphone…"
     }
