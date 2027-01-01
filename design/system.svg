@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="10 10 1030 645" width="1030" height="645" role="img" aria-label="Gossip system design" font-family="-apple-system, Helvetica, Arial, sans-serif">
 <rect x="10" y="10" width="1030" height="645" rx="12" fill="#fff"/>
 <text x="40" y="62.2" font-size="36" fill="#1e293b" font-weight="600">Gossip system design</text>
-<text x="42" y="98.0" font-size="19" fill="#475569" font-weight="600">How speech becomes text in version 0.3.0, all on this Mac</text>
+<text x="42" y="98.0" font-size="19" fill="#475569" font-weight="600">How speech becomes text in version 0.3.1, all on this Mac</text>
 <rect x="726" y="115" width="250" height="100" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
 <text x="742" y="148.9" font-size="21" fill="#1e293b" font-weight="600">Installable app bundle</text>
 <text x="742" y="178.2" font-size="17" fill="#1e293b">Bundled English model</text>
