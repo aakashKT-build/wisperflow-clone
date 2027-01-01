@@ -23,4 +23,4 @@ Snapshot the clipboard's readable items and types before replacing them. If a sn
 
 ## Verification
 
-The preview implements per-app permission checks, focused-field checks, direct insertion where supported, clipboard restoration on the keyboard-paste path, and explicit preview and copy. Desktop verification is pending. Manually verify both apps, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.
+The preview implements per-app permission checks, focused-field checks, direct insertion where supported, clipboard restoration on the keyboard-paste path, and explicit preview and copy. The user confirmed one successful hold-to-record and release-to-insert test in a blank TextEdit document on macOS 27.3.1 with LocalFlow 0.1.4 and per-app permission. The full acceptance run still includes a second app, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.
