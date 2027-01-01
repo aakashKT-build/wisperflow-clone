@@ -247,6 +247,15 @@ struct PasteTarget {
     }
 }
 
+/// Colors from design/logo.svg, shared by everything drawn in the recording indicator.
+private enum Palette {
+    static let top = NSColor(srgbRed: 0.227, green: 0.200, blue: 0.282, alpha: 0.98)
+    static let bottom = NSColor(srgbRed: 0.106, green: 0.086, blue: 0.141, alpha: 0.98)
+    static let rim = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 0.35)
+    static let mark = NSColor(srgbRed: 0.95, green: 0.94, blue: 0.97, alpha: 1)
+    static let wave = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 1)
+}
+
 /// A compact non-activating status panel anchored to the screen with the pointer.
 final class RecordingPanel {
     private let panel: NSPanel
@@ -267,16 +276,19 @@ final class RecordingPanel {
         panel.animationBehavior = .none
 
         let surface = NSView(frame: frame)
+        let background = CAGradientLayer()
+        background.colors = [Palette.bottom.cgColor, Palette.top.cgColor]
+        surface.layer = background
         surface.wantsLayer = true
-        surface.layer?.backgroundColor = NSColor(srgbRed: 0.075, green: 0.09, blue: 0.13, alpha: 0.98).cgColor
         surface.layer?.cornerRadius = 26
         surface.layer?.borderWidth = 1
-        surface.layer?.borderColor = NSColor(white: 1, alpha: 0.16).cgColor
+        surface.layer?.borderColor = Palette.rim.cgColor
         symbol.frame = NSRect(x: 17, y: 16, width: 20, height: 20)
         symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         title.frame = NSRect(x: 48, y: 16, width: 135, height: 20)
         title.font = .systemFont(ofSize: 14, weight: .semibold)
-        title.textColor = .white
+        title.textColor = Palette.mark
+        symbol.contentTintColor = Palette.mark
         wave.frame = NSRect(x: 181, y: 13, width: 29, height: 26)
         [symbol, title, wave].forEach(surface.addSubview)
         panel.contentView = surface
@@ -285,7 +297,6 @@ final class RecordingPanel {
     func show(_ text: String, icon: String, recording: Bool = false) {
         title.stringValue = text
         symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: text)
-        symbol.contentTintColor = recording ? NSColor(srgbRed: 0.98, green: 0.37, blue: 0.43, alpha: 1) : .white
         title.frame.size.width = recording ? 130 : 167
         wave.isHidden = !recording
         let pointer = NSEvent.mouseLocation
@@ -304,7 +315,7 @@ private final class Waveform: NSView {
     var level: CGFloat = 0 { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(srgbRed: 0.98, green: 0.37, blue: 0.43, alpha: 1).setFill()
+        Palette.wave.setFill()
         for (index, weight) in [0.37, 0.75, 1, 0.67, 0.43].enumerated() {
             let height = 4 + min(1, level * 3) * weight * 22
             let bar = NSRect(x: CGFloat(index) * 6, y: (bounds.height - height) / 2,
