@@ -387,7 +387,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                 flash("Paste sent", icon: "checkmark")
             case .failure(let error):
                 setStatus("\(error.localizedDescription) Use Copy Last Transcript.")
-                flash("Ready to copy", icon: "doc.on.doc")
+                flash(error.shortReason, icon: "exclamationmark.triangle", duration: 3)
             case nil:
                 setStatus("Transcript ready. Choose View Transcript or Copy Last Transcript.")
                 flash("Ready to copy", icon: "doc.on.doc")
@@ -507,10 +507,10 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                        recording: state == .recording, hasTranscript: recovery != nil)
     }
 
-    private func flash(_ text: String, icon: String) {
+    private func flash(_ text: String, icon: String, duration: TimeInterval = 1.45) {
         hideTimer?.invalidate()
         indicator.show(text, icon: icon)
-        hideTimer = Timer.scheduledTimer(withTimeInterval: 1.45, repeats: false) { [weak self] _ in
+        hideTimer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in
             self?.indicator.hide()
         }
     }

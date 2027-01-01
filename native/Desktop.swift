@@ -22,6 +22,19 @@ enum PasteFailure: LocalizedError {
         case .insertionFailed: return "The target app could not confirm insertion."
         }
     }
+
+    /// Fits the floating indicator. The menu and setup window show the full description.
+    var shortReason: String {
+        switch self {
+        case .permission: return "Paste not allowed"
+        case .unsupportedField: return "No text box found"
+        case .secureInput: return "Secure input is on"
+        case .focusChanged: return "Text box changed"
+        case .clipboardUnavailable: return "Clipboard busy"
+        case .modifiersHeld: return "Shortcut still held"
+        case .insertionFailed: return "Paste failed"
+        }
+    }
 }
 
 enum PasteDelivery {
