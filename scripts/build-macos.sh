@@ -47,7 +47,13 @@ cp native/Info.plist "$app/Contents/"
 cp docs/setup.html native/Murmur.icns "$app/Contents/Resources/"
 cp .localflow/models/en-ru-uk.tzf .localflow/models/silero_vad.onnx "$app/Contents/Resources/"
 cp .localflow/tinyasr-source/LICENSE "$app/Contents/Resources/TinyASR-LICENSE.txt"
-codesign --force --sign - --timestamp=none "$app"
+# A fixed certificate keeps the app's identity, so macOS permissions survive updates.
+# The pattern accepts "Murmur Signin" and "Murmur Signing". Self-signed certificates are not listed as valid.
+identity="$(security find-identity -p codesigning | awk '/"Murmur Signing?"/ { print $2; exit }')"
+if [[ -z "$identity" ]]; then
+    echo "No Murmur Signing certificate found. Using an ad hoc signature, which loses permissions on update." >&2
+fi
+codesign --force --sign "${identity:--}" --timestamp=none "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$scratch/image/Applications"

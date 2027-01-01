@@ -20,7 +20,7 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 Open `Murmur-0.2.2-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts without a window and stays in the Dock and the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
 
-Preview builds are signed ad hoc, so macOS can treat each update as a new app. If paste stops after an update, remove Murmur from the permission list with − and add it again.
+macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
 ## Build and deploy a preview
 
@@ -30,7 +30,9 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/Murmur-0.2.2-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Murmur-0.2.2-arm64.dmg`. It signs with a certificate named **Murmur Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Murmur needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
+
+To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/Murmur/Murmur.app"
