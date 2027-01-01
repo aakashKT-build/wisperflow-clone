@@ -98,7 +98,8 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private let worker = DispatchQueue(label: "localflow.transcription", qos: .userInitiated)
     private let indicator = RecordingPanel()
     private lazy var welcome = WelcomeWindow(target: self, microphoneAction: #selector(configureMicrophone),
-                                              pasteAction: #selector(enablePaste))
+                                              pasteAction: #selector(enablePaste), recordAction: #selector(toggleRecording),
+                                              transcriptAction: #selector(previewTranscript))
     private var recorder: Recorder?
     private var target: PasteTarget?
     private var recovery: String?
@@ -112,6 +113,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private var eventHandler: EventHandlerRef?
     private var registrationID: UInt32 = 0
     private var keyHeld = false
+    private var recordingFromShortcut = false
     private var meterTimer: Timer?
     private var hideTimer: Timer?
 
@@ -268,31 +270,44 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private func shortcutEvent(down: Bool) {
         guard down != keyHeld else { return }
         keyHeld = down
-        if down { begin() } else { finish() }
+        if down {
+            begin(fromShortcut: true)
+        } else if recordingFromShortcut {
+            finish()
+        }
     }
 
-    private func begin() {
+    @objc private func toggleRecording() {
+        if state == .recording {
+            finish()
+        } else {
+            begin(fromShortcut: false)
+        }
+    }
+
+    private func begin(fromShortcut: Bool) {
         guard state == .idle else { return }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .audio) { granted in
                 DispatchQueue.main.async {
-                    self.setStatus(granted ? "Microphone ready. Hold the shortcut again." : "Microphone permission is off")
+                    self.setStatus(granted ? "Microphone ready. Start recording again." : "Microphone permission is off")
                 }
             }
             flash("Allow microphone", icon: "mic")
             return
         default:
-            setStatus("Microphone permission is off")
+            setStatus("Microphone permission is off. Open Microphone Settings.")
             flash("Microphone is off", icon: "mic.slash")
             return
         }
         let recorder = Recorder()
-        let target = PasteTarget.current()
+        let target = fromShortcut ? PasteTarget.current() : nil
         do {
             try recorder.start()
             self.recorder = recorder
+            recordingFromShortcut = fromShortcut
             self.target = target
             recovery = nil
             copyItem.isEnabled = false
@@ -342,7 +357,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             recovery = text
             copyItem.isEnabled = true
             previewItem.isEnabled = true
-            if destination?.paste(text, completion: { [weak self] in self?.state = .idle }) == true {
+            if destination?.paste(text, completion: { [weak self] in
+                guard let self else { return }
+                self.state = .idle
+                self.updateWelcome()
+            }) == true {
                 state = .finishing
                 setStatus("Paste sent. Copy Last Transcript is available.")
                 flash("Paste sent", icon: "checkmark")
@@ -421,7 +440,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showWelcome() {
-        welcome.update(statusLabel.title, microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        updateWelcome()
         welcome.show()
     }
 
@@ -447,7 +466,14 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private func setStatus(_ text: String) {
         statusLabel.title = text
         statusItem.button?.toolTip = text
-        welcome.update(text, microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        updateWelcome()
+    }
+
+    private func updateWelcome() {
+        welcome.update(statusLabel.title,
+                       microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+                       canRecord: state == .idle || state == .recording,
+                       recording: state == .recording, hasTranscript: recovery != nil)
     }
 
     private func flash(_ text: String, icon: String) {
