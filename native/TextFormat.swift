@@ -22,7 +22,9 @@ enum TextFormat {
     private struct Marker {
         let number: Int
         let range: NSRange
-        /// A pause after the number or a sentence break before it, which “one dog, two cats” lacks.
+        /// The text or a sentence starts here.
+        let isOpening: Bool
+        /// A pause after the number or a sentence break before it, which “I have one dog, two cats” lacks.
         let isClear: Bool
         let hasPauseAfter: Bool
     }
@@ -32,15 +34,22 @@ enum TextFormat {
         let found = marker.matches(in: text, range: NSRange(location: 0, length: source.length)).map { match in
             let word = source.substring(with: match.range(at: 2)).lowercased()
             let paused = match.range(at: 3).location != NSNotFound
-            let opening = source.substring(with: match.range).first.map { ".:;!?…\n".contains($0) } ?? false
+            let opening = match.range.location == 0 ||
+                ".:;!?…\n".contains(source.substring(with: match.range).first!)
             return Marker(number: Int(word) ?? numbers.firstIndex(of: word)! + 1, range: match.range,
-                          isClear: paused || opening || match.range(at: 1).location != NSNotFound,
+                          isOpening: opening, isClear: paused || (opening && match.range.location > 0) || match.range(at: 1).location != NSNotFound,
                           hasPauseAfter: paused)
         }
         for start in found.indices where found[start].number == 1 {
             var markers = [found[start]]
-            for next in found[(start + 1)...] where next.number == markers.count + 1 { markers.append(next) }
-            guard markers.count >= 3 ? markers.filter(\.isClear).count >= 2
+            for next in found[(start + 1)...] {
+                if next.number == markers.count + 2,
+                   let missed = misheard(markers.count + 1, in: text, after: markers.last!, before: next) {
+                    markers.append(missed)
+                }
+                if next.number == markers.count + 1 { markers.append(next) }
+            }
+            guard markers.count >= 3 ? markers[0].isOpening || markers.filter(\.isClear).count >= 2
                     : markers.count == 2 && markers.allSatisfy(\.hasPauseAfter) else { continue }
             // shortcut: the last item runs to the end of the text, until speech can mark the end of a list.
             let items = markers.indices.map { index -> String in
@@ -55,6 +64,17 @@ enum TextFormat {
             return lines.joined(separator: "\n")
         }
         return text
+    }
+
+    /// The speech model can write “two” as “to” and “four” as “for”. When the numbers on both sides are present
+    /// and only one such word lies between them, it is the missing number.
+    private static func misheard(_ number: Int, in text: String, after: Marker, before: Marker) -> Marker? {
+        guard let sound = [2: "too?", 4: "for"][number] else { return nil }
+        let from = NSMaxRange(after.range)
+        let hits = regex("[\\s,.]*\\b\(sound)\\b[\\s,.]*")
+            .matches(in: text, range: NSRange(location: from, length: before.range.location - from))
+        guard hits.count == 1 else { return nil }
+        return Marker(number: number, range: hits[0].range, isOpening: false, isClear: false, hasPauseAfter: false)
     }
 
     private static func trim(_ text: String) -> String {
