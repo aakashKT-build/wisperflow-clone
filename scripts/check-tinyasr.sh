@@ -10,6 +10,7 @@ if [[ ! -x "$blood_bin" ]]; then
     echo "Install Blood 0.0.26, or set BLOOD_BIN to its executable." >&2
     exit 1
 fi
+blood_bin="$(cd "$(dirname "$blood_bin")" && pwd)/$(basename "$blood_bin")"
 for asset in lib/libtinyasr.a models/en-ru-uk.tzf models/silero_vad.onnx; do
     if [[ ! -s ".localflow/$asset" ]]; then
         echo "Missing .localflow/$asset. Run bash scripts/setup-tinyasr.sh." >&2
@@ -22,6 +23,19 @@ export BLOOD_OFFLINE=1
 
 scratch="$(mktemp -d "$PWD/.localflow/fixture.XXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
+
+# The smoke package has its own loader. Build the app's loader in a separate fixture package.
+loader_check="$scratch/loader-check"
+mkdir -p "$loader_check/src" "$loader_check/.localflow/lib"
+cp tests/transcription-loader/package.blood "$loader_check/"
+cp tests/transcription-loader/main.blood src/transcription.blood "$loader_check/src/"
+cp .localflow/lib/libtinyasr.a "$loader_check/.localflow/lib/"
+(
+    cd "$loader_check"
+    "$blood_bin" --db "$PWD/blood-db" build -o verify-loader
+)
+/usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' "$loader_check/verify-loader"
+
 say -v Samantha -r 145 -o "$scratch/english.aiff" "The quick brown fox jumps over the lazy dog."
 afconvert -f WAVE -d LEI16@16000 -c 1 "$scratch/english.aiff" "$scratch/english.wav"
 

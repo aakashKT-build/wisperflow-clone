@@ -42,7 +42,7 @@ The arm64 executable produced â€œThe quick brown fox jumps over the lazy dog...â
 
 ## Production backend handoff
 
-Implement the three documented functions in [the production adapter file](../../src/transcription.blood). Use the [fixture's C signatures](../../tests/tinyasr/smoke.blood) as the reference.
+The [production adapter](../../src/transcription.blood) implements model loading and cleanup. The [loader check](../../tests/transcription-loader/main.blood) verifies loading, closing, separate diagnostics for missing speech and VAD files, and successful reloading after both errors. Blood rejected a second close of the same handle in a separate compiler check. The recorded-audio adapter is pending. Use the [fixture's C signatures](../../tests/tinyasr/smoke.blood) as the reference.
 
 - In `load_model`, validate the model/API version against the installed assets and call `tinyasr_load_file` once per app process. Surface the native error when loading fails.
 - In `transcribe_recording`, take normalized mono 16 kHz float PCM, create a fresh English file session, push chunks, drain available results after each push and after finishing, and release the session on every exit path. This keeps each recording independent and includes the final words.

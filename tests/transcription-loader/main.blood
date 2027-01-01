@@ -1,0 +1,37 @@
+namespace localflow_loader_check
+
+/// Verify the production loader against the installed speech and VAD assets.
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let speech = c".localflow/models/en-ru-uk.tzf"
+    let vad = c".localflow/models/silero_vad.onnx"
+    provide { localflow.transcription.TinyAsr } {
+        let .Ok(model) = localflow.transcription.load_model(speech, vad) else {
+            std.sys.Stdio.eprintln("Expected to load the installed speech and VAD files.")
+            return 1u8
+        }
+        localflow.transcription.close_model(move model)
+
+        let missing_speech = localflow.transcription.load_model(c".localflow/missing-models/speech.tzf", vad)
+        let .Err(speech_error) = missing_speech else {
+            std.sys.Stdio.eprintln("Expected loading to fail without a speech model.")
+            return 1u8
+        }
+        let missing_vad = localflow.transcription.load_model(speech, c".localflow/missing-models/vad.onnx")
+        let .Err(vad_error) = missing_vad else {
+            std.sys.Stdio.eprintln("Expected loading to fail without a VAD model.")
+            return 1u8
+        }
+        if !speech_error.contains("model file") || !vad_error.contains("vad file") {
+            std.sys.Stdio.eprintln("Unexpected model diagnostics: $speech_error / $vad_error")
+            return 1u8
+        }
+
+        let .Ok(reopened) = localflow.transcription.load_model(speech, vad) else {
+            std.sys.Stdio.eprintln("Expected loading to recover after the missing-file errors.")
+            return 1u8
+        }
+        localflow.transcription.close_model(move reopened)
+        std.sys.Stdio.eprintln("PASS: production loader opens and closes models, reports both missing files, and recovers")
+        0u8
+    }
+}

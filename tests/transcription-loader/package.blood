@@ -1,0 +1,14 @@
+Package {
+    name: "localflow_loader_check"
+    src: "src"
+    entry: "localflow_loader_check.main"
+    toolchain: "0.0.26"
+    caps: [.Stdio]
+    ffi: Ffi {
+        symbols: ["tinyasr_version", "tinyasr_load_file", "tinyasr_free"]
+        macos: Link {
+            lib_dirs: [".localflow/lib"]
+            libs: ["tinyasr"]
+        }
+    }
+}

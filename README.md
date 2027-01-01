@@ -24,7 +24,7 @@ From the repository root, run the offline transcription test:
 bash scripts/check-tinyasr.sh
 ```
 
-The script builds `.localflow/tinyasr-smoke`, generates a local speech fixture, and runs recognition with network access denied. Expect one `PASS` for the speech, silence, and repeat sequence and one `PASS` for the missing-model error. See the [transcription spec](specs/local-transcription/README.md) for the verified toolchain and model versions.
+The script builds `.localflow/tinyasr-smoke`, generates a local speech fixture, and runs recognition with network access denied. Expect `PASS` results for the production model loader, the speech, silence, and repeat sequence, and the fixture's missing-model error. See the [transcription spec](specs/local-transcription/README.md) for the verified toolchain and model versions.
 
 ## Deploy a release
 
