@@ -3,7 +3,7 @@ import AppKit
 /// A visible launch and setup window for the menu-bar app.
 final class WelcomeWindow {
     private let window: NSWindow
-    private let status = NSTextField(wrappingLabelWithString: "Starting LocalFlow…")
+    private let status = NSTextField(wrappingLabelWithString: "Starting Murmur…")
     private let record = NSButton(title: "Start Recording", target: nil, action: nil)
     private let transcript = NSButton(title: "View Transcript…", target: nil, action: nil)
     private let microphoneStatus = NSTextField(labelWithString: "Checking microphone access…")
@@ -19,7 +19,7 @@ final class WelcomeWindow {
         content.translatesAutoresizingMaskIntoConstraints = false
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 505),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "LocalFlow"
+        window.title = "Murmur"
         window.isReleasedWhenClosed = false
         window.contentView = content
 
@@ -27,7 +27,7 @@ final class WelcomeWindow {
         symbol.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: nil)
         symbol.symbolConfiguration = .init(pointSize: 25, weight: .semibold)
         symbol.contentTintColor = .controlAccentColor
-        let title = NSTextField(labelWithString: "LocalFlow")
+        let title = NSTextField(labelWithString: "Murmur")
         title.font = .systemFont(ofSize: 29, weight: .semibold)
         let heading = NSStackView(views: [symbol, title])
         heading.spacing = 11

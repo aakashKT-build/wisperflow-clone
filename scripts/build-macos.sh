@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 repo="$PWD"
 
 if [[ "$(uname -s)-$(uname -m)" != Darwin-arm64 ]]; then
-    echo "The LocalFlow preview builds on Apple Silicon macOS." >&2
+    echo "The Murmur preview builds on Apple Silicon macOS." >&2
     exit 1
 fi
 
@@ -26,23 +26,23 @@ done
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' native/Info.plist)"
 scratch="$(mktemp -d "$repo/.localflow/build-macos.XXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
-mkdir -p "$scratch/src" "$scratch/image/LocalFlow.app/Contents/"{MacOS,Resources}
+mkdir -p "$scratch/src" "$scratch/image/Murmur.app/Contents/"{MacOS,Resources}
 mkdir -p "$repo/.localflow/swift-cache" "$repo/dist"
 cp native/package.blood "$scratch/package.blood"
 cp src/transcription.blood src/desktop_exports.blood "$scratch/src/"
 (
     cd "$scratch"
     BLOOD_OFFLINE=1 "$blood_bin" --db "$PWD/blood-db" build localflow_core --emit staticlib \
-        --emit-header LocalFlowCore.h -o liblocalflow_core.a
+        --emit-header MurmurCore.h -o liblocalflow_core.a
 )
 
-app="$scratch/image/LocalFlow.app"
+app="$scratch/image/Murmur.app"
 xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     -module-cache-path "$repo/.localflow/swift-cache" \
-    -import-objc-header "$scratch/LocalFlowCore.h" \
-    native/LocalFlow.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift native/FnKey.swift \
+    -import-objc-header "$scratch/MurmurCore.h" \
+    native/Murmur.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift native/FnKey.swift \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
-    -o "$app/Contents/MacOS/LocalFlow"
+    -o "$app/Contents/MacOS/Murmur"
 cp native/Info.plist "$app/Contents/"
 cp docs/setup.html "$app/Contents/Resources/"
 cp .localflow/models/en-ru-uk.tzf .localflow/models/silero_vad.onnx "$app/Contents/Resources/"
@@ -51,7 +51,7 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$scratch/image/Applications"
-hdiutil create -quiet -srcfolder "$scratch/image" -volname "LocalFlow" -format UDZO "$scratch/LocalFlow.dmg"
-image="$repo/dist/LocalFlow-$version-arm64.dmg"
-mv -f "$scratch/LocalFlow.dmg" "$image"
+hdiutil create -quiet -srcfolder "$scratch/image" -volname "Murmur" -format UDZO "$scratch/Murmur.dmg"
+image="$repo/dist/Murmur-$version-arm64.dmg"
+mv -f "$scratch/Murmur.dmg" "$image"
 echo "Installer ready at $image"

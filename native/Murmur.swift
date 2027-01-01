@@ -3,7 +3,7 @@ import AVFoundation
 import ApplicationServices
 import Carbon
 
-struct LocalFlowError: LocalizedError {
+struct MurmurError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
@@ -17,7 +17,7 @@ final class Recognition {
         guard handle == 0 else { return }
         guard let speech = Bundle.main.url(forResource: "en-ru-uk", withExtension: "tzf"),
               let vad = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx")
-        else { throw LocalFlowError("The LocalFlow app is missing its speech model.") }
+        else { throw MurmurError("The Murmur app is missing its speech model.") }
 
         var output = [UInt8](repeating: 0, count: 2048)
         _ = blood_thread_enter()
@@ -30,12 +30,12 @@ final class Recognition {
             }
         }
         try checkTrap()
-        guard handle != 0 else { throw LocalFlowError(message(output)) }
+        guard handle != 0 else { throw MurmurError(message(output)) }
     }
 
     func transcribe(_ samples: [Float]) throws -> String {
         guard !samples.isEmpty else { return "" }
-        guard handle != 0 else { throw LocalFlowError("The speech model has not loaded.") }
+        guard handle != 0 else { throw MurmurError("The speech model has not loaded.") }
         _ = blood_thread_enter()
         defer { blood_thread_leave() }
         let initialCapacity = 8192 + samples.count / 16
@@ -48,14 +48,14 @@ final class Recognition {
                 }
             }
             try checkTrap()
-            if size < 0 { throw LocalFlowError(message(output)) }
+            if size < 0 { throw MurmurError(message(output)) }
             return Int(size)
         }
         var size = try run(&output)
         if size >= output.count {
             output = [UInt8](repeating: 0, count: size + 1)
             size = try run(&output)
-            guard size < output.count else { throw LocalFlowError("The transcript changed during decoding.") }
+            guard size < output.count else { throw MurmurError("The transcript changed during decoding.") }
         }
         return String(decoding: output.prefix(size), as: UTF8.self)
     }
@@ -71,7 +71,7 @@ final class Recognition {
     private func checkTrap() throws {
         if blood_last_trap_code() != 0 {
             let detail = blood_last_trap_msg().map { String(cString: $0) } ?? "The inference runtime stopped."
-            throw LocalFlowError(detail)
+            throw MurmurError(detail)
         }
     }
 
@@ -94,7 +94,7 @@ private struct Shortcut {
     static let fn = 3
 }
 
-final class LocalFlowApp: NSObject, NSApplicationDelegate {
+final class MurmurApp: NSObject, NSApplicationDelegate {
     private enum State { case loading, idle, recording, processing, finishing, unavailable }
     private var state = State.loading
     private let recognition = Recognition()
@@ -181,11 +181,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
 
     private func setupMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
-        statusItem.button?.toolTip = "LocalFlow"
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        statusItem.button?.toolTip = "Murmur"
         let menu = NSMenu()
         menu.autoenablesItems = false
-        statusLabel = NSMenuItem(title: "LocalFlow", action: nil, keyEquivalent: "")
+        statusLabel = NSMenuItem(title: "Murmur", action: nil, keyEquivalent: "")
         menu.addItem(statusLabel)
 
         let setup = NSMenuItem(title: "Open Setup Window…", action: #selector(showWelcome), keyEquivalent: "")
@@ -223,7 +223,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         microphone.target = self
         menu.addItem(microphone)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit LocalFlow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApplication.shared
         menu.addItem(quit)
         statusItem.menu = menu
@@ -236,7 +236,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         ]
         let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
-            let app = Unmanaged<LocalFlowApp>.fromOpaque(userData).takeUnretainedValue()
+            let app = Unmanaged<MurmurApp>.fromOpaque(userData).takeUnretainedValue()
             var identifier = EventHotKeyID()
             let status = GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &identifier)
@@ -387,7 +387,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         meterTimer?.invalidate()
         let destination = target
         target = nil
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
         do {
             let samples = try recorder.finish()
             state = .processing
@@ -463,7 +463,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         target = nil
         meterTimer?.invalidate()
         state = .idle
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
         setStatus(message)
         indicator.hide()
     }
@@ -512,7 +512,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         if PasteTarget.requestTextEditPermission() {
             setStatus("TextEdit can be accessed. Try dictating in a blank document.")
         } else {
-            setStatus("Allow LocalFlow to access TextEdit in macOS settings, then try a blank document.")
+            setStatus("Allow Murmur to access TextEdit in macOS settings, then try a blank document.")
         }
     }
 
@@ -576,7 +576,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
     try recognition.load()
     for path in paths {
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        guard bytes.count % 2 == 0 else { throw LocalFlowError("Expected raw signed little-endian 16-bit audio.") }
+        guard bytes.count % 2 == 0 else { throw MurmurError("Expected raw signed little-endian 16-bit audio.") }
         let samples = bytes.withUnsafeBytes { buffer -> [Float] in
             stride(from: 0, to: buffer.count, by: 2).map { index in
                 let value = UInt16(buffer[index]) | UInt16(buffer[index + 1]) << 8
@@ -588,7 +588,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
 }
 
 @main
-enum LocalFlowMain {
+enum MurmurMain {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "--transcribe-pcm" {
             do { try transcribeFixtures(Array(CommandLine.arguments.dropFirst(2))) }
@@ -600,7 +600,7 @@ enum LocalFlowMain {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let delegate = LocalFlowApp()
+        let delegate = MurmurApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }

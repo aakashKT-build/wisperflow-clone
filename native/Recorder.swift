@@ -17,7 +17,7 @@ final class Recorder {
               let outputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
                                                sampleRate: 16_000, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
-            throw LocalFlowError("No usable microphone input was found.")
+            throw MurmurError("No usable microphone input was found.")
         }
         converter.primeMethod = .none
         let ratio = outputFormat.sampleRate / inputFormat.sampleRate
@@ -25,7 +25,7 @@ final class Recorder {
             guard let self else { return }
             let capacity = AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio) + 128)
             guard let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else {
-                self.saveFailure(LocalFlowError("Could not allocate an audio conversion buffer."))
+                self.saveFailure(MurmurError("Could not allocate an audio conversion buffer."))
                 return
             }
             var supplied = false
@@ -40,7 +40,7 @@ final class Recorder {
                 return buffer
             }
             if status == .error {
-                self.saveFailure(error ?? LocalFlowError("Could not convert microphone audio."))
+                self.saveFailure(error ?? MurmurError("Could not convert microphone audio."))
                 return
             }
             guard let channel = output.floatChannelData?[0], output.frameLength > 0 else { return }

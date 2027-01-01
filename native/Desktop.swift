@@ -17,7 +17,7 @@ enum PasteFailure: LocalizedError {
         case .unsupportedField: return "This field does not support automatic paste."
         case .secureInput: return "Automatic paste is paused while secure input is active."
         case .focusChanged: return "The original text field lost focus."
-        case .clipboardUnavailable: return "LocalFlow could not use the clipboard safely."
+        case .clipboardUnavailable: return "Murmur could not use the clipboard safely."
         case .modifiersHeld: return "Release the shortcut keys before pasting."
         case .insertionFailed: return "The target app could not confirm insertion."
         }
