@@ -18,7 +18,7 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-Open `LocalFlow-0.1.7-arm64.dmg`, drag **LocalFlow** into **Applications**, and open it. The setup window walks you through microphone access, a test recording, and automatic paste. Choose **Setup Guide** in the window or the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
+Open `LocalFlow-0.1.8-arm64.dmg`, drag **LocalFlow** into **Applications**, and open it. The setup window walks you through microphone access, a test recording, and automatic paste. Choose **Setup Guide** in the window or the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
 
 ## Build and deploy a preview
 
@@ -28,7 +28,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.7-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.8-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/LocalFlow/LocalFlow.app"
@@ -54,6 +54,7 @@ This builds the transcription and model-loader fixtures and runs them with netwo
    blood --db "$PWD/.localflow/blood-db" check
    blood --db "$PWD/.localflow/blood-db" lint
    bash scripts/check-tinyasr.sh
+   xcrun swiftc native/FnKey.swift tests/fn-key/main.swift -o .localflow/fn-key-check && .localflow/fn-key-check
    ```
 
 4. Review the diff, commit the focused change using your configured Git author, and describe the change and verification in the pull request. Keep generated artifacts and model files out of Git. Use individual attribution in commits and pull requests, with no co-author credits or trailers.

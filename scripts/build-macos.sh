@@ -40,7 +40,7 @@ app="$scratch/image/LocalFlow.app"
 xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     -module-cache-path "$repo/.localflow/swift-cache" \
     -import-objc-header "$scratch/LocalFlowCore.h" \
-    native/LocalFlow.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift \
+    native/LocalFlow.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift native/FnKey.swift \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
     -o "$app/Contents/MacOS/LocalFlow"
 cp native/Info.plist "$app/Contents/"

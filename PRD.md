@@ -20,7 +20,7 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 3. Paste the final transcript once into the original focused field when the target can still be verified. Provide a local preview and explicit copy action when automatic insertion is unavailable or skipped.
 4. Keep audio and transcript data in memory, with no app-managed history, telemetry, or audio files. The system clipboard and destination app may retain text the user chooses to insert or copy. Make that behavior clear in setup instructions.
 
-The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Offer Option+Space as the first shortcut choice with alternatives in the menu bar. Live partials, rewriting, custom vocabulary, other languages, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
+The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Use the Fn key as the default shortcut, with Option+Space and two other combinations as alternatives. Live partials, rewriting, custom vocabulary, other languages, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
 
 ## Feature specs
 

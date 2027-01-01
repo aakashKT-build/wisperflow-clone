@@ -87,8 +87,11 @@ private struct Shortcut {
     static let all = [
         Shortcut(title: "⌥ Space", modifiers: UInt32(optionKey)),
         Shortcut(title: "⌃⌥ Space", modifiers: UInt32(controlKey | optionKey)),
-        Shortcut(title: "⌃⇧ Space", modifiers: UInt32(controlKey | shiftKey))
+        Shortcut(title: "⌃⇧ Space", modifiers: UInt32(controlKey | shiftKey)),
+        Shortcut(title: "Fn (🌐)", modifiers: 0)
     ]
+    /// The index is saved in preferences, so Fn stays after the older choices.
+    static let fn = 3
 }
 
 final class LocalFlowApp: NSObject, NSApplicationDelegate {
@@ -114,6 +117,8 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private var eventHandler: EventHandlerRef?
     private var registrationID: UInt32 = 0
     private var keyHeld = false
+    private var fnHold = FnKeyHold()
+    private var fnMonitors: [Any] = []
     private var recordingFromShortcut = false
     private var meterTimer: Timer?
     private var hideTimer: Timer?
@@ -140,7 +145,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                 switch result {
                 case .success:
                     self.state = .idle
-                    self.setStatus(self.shortcutIndex.map { "Hold \(Shortcut.all[$0].title) to dictate" } ?? "Choose a shortcut")
+                    self.setStatus(self.readyStatus)
                 case .failure(let error):
                     self.state = .unavailable
                     self.setStatus(error.localizedDescription)
@@ -239,7 +244,12 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             return noErr
         }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
         guard result == noErr else { return }
-        let saved = UserDefaults.standard.integer(forKey: "shortcut")
+        // Modifier changes need no permission. The global monitor covers other apps, the local one our windows.
+        fnMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] in self?.fnChanged($0) },
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] in self?.fnChanged($0); return $0 }
+        ].compactMap { $0 }
+        let saved = UserDefaults.standard.object(forKey: "shortcut") as? Int ?? Shortcut.fn
         for index in [saved] + Shortcut.all.indices.filter({ $0 != saved }) where Shortcut.all.indices.contains(index) {
             if registerShortcut(index) { return }
         }
@@ -250,14 +260,19 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         if index == shortcutIndex { return true }
         var candidate: EventHotKeyRef?
         let identifier = EventHotKeyID(signature: 0x4C464C57, id: UInt32(index + 1))
-        let status = RegisterEventHotKey(UInt32(kVK_Space), Shortcut.all[index].modifiers,
-                                         identifier, GetApplicationEventTarget(), 0, &candidate)
-        guard status == noErr, let candidate else { return false }
+        if index == Shortcut.fn {
+            guard fnMonitors.count == 2 else { return false }
+        } else {
+            let status = RegisterEventHotKey(UInt32(kVK_Space), Shortcut.all[index].modifiers,
+                                             identifier, GetApplicationEventTarget(), 0, &candidate)
+            guard status == noErr, candidate != nil else { return false }
+        }
         if let hotkey { UnregisterEventHotKey(hotkey) }
         hotkey = candidate
         registrationID = identifier.id
         shortcutIndex = index
         keyHeld = false
+        fnHold = FnKeyHold()
         for item in shortcuts { item.state = item.tag == index ? .on : .off }
         return true
     }
@@ -266,9 +281,31 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         guard state == .idle || state == .loading else { return }
         if registerShortcut(sender.tag) {
             UserDefaults.standard.set(sender.tag, forKey: "shortcut")
-            if state == .idle { setStatus("Hold \(Shortcut.all[sender.tag].title) to dictate") }
+            if state == .idle { setStatus(readyStatus) }
         } else {
             flash("Shortcut in use", icon: "exclamationmark.triangle")
+        }
+    }
+
+    private var readyStatus: String {
+        shortcutIndex.map { "Hold \(Shortcut.all[$0].title) to dictate" } ?? "Choose a shortcut"
+    }
+
+    private func fnChanged(_ event: NSEvent) {
+        guard shortcutIndex == Shortcut.fn else { return }
+        func typed() -> UInt32 { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }
+        let time = event.timestamp
+        switch fnHold.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags, at: time, typed: typed()) {
+        case .down:
+            DispatchQueue.main.asyncAfter(deadline: .now() + FnKeyHold.countDelay) { [weak self] in
+                self?.fnHold.setBaseline(typed: typed(), forPressAt: time)
+            }
+            shortcutEvent(down: true)
+        case .up: shortcutEvent(down: false)
+        case .cancelled:
+            keyHeld = false
+            if recordingFromShortcut { cancelRecording(readyStatus) }
+        case nil: break
         }
     }
 
@@ -403,6 +440,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
 
     @objc private func interrupted() {
         keyHeld = false
+        fnHold = FnKeyHold()
+        cancelRecording("Recording ended when the input changed or the Mac locked.")
+    }
+
+    private func cancelRecording(_ message: String) {
         guard state == .recording else { return }
         recorder?.cancel()
         recorder = nil
@@ -410,7 +452,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         meterTimer?.invalidate()
         state = .idle
         statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
-        setStatus("Recording ended when the input changed or the Mac locked.")
+        setStatus(message)
         indicator.hide()
     }
 
@@ -482,8 +524,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async {
-                let shortcut = self.shortcutIndex.map { "Hold \((Shortcut.all[$0].title)) to dictate" } ?? "Choose a shortcut"
-                self.setStatus(granted ? shortcut : "Microphone permission is off")
+                self.setStatus(granted ? self.readyStatus : "Microphone permission is off")
             }
         }
     }
