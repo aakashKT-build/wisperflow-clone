@@ -32,7 +32,7 @@ The first target is English dictation into ordinary editable fields, with TextEd
 | Text insertion | [Target checks, clipboard, and recovery](specs/text-insertion/README.md) |
 | First-run setup | [One step at a time, shown only until finished](specs/first-run-setup/README.md) |
 
-Use the [feature template](specs/feature-template.md) for future specs. The [editable Excalidraw diagram](design/system.excalidraw) shows the proposed runtime and one-time setup boundaries.
+Use the [feature template](specs/feature-template.md) for future specs. The [system design](SYSTEM_DESIGN.md) shows how the parts work together.
 
 ## Technical approach
 

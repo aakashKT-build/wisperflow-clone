@@ -1,6 +1,8 @@
-# Murmur
+<p align="center"><img src="design/logo.svg" width="160" alt="Murmur logo: a microphone with sound waves on both sides"></p>
 
-Murmur is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline.
+<h1 align="center">Murmur</h1>
+
+Murmur is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline. See [how it works](SYSTEM_DESIGN.md).
 
 ## Set up a development environment
 
@@ -18,7 +20,29 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-Open `Murmur-0.2.3-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts without a window and stays in the Dock and the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
+You need an Apple Silicon Mac with macOS 15 or later. There is no public download yet, so [build the disk image](#build-and-deploy-a-preview) first.
+
+### 1. Move Murmur to Applications
+
+Open `Murmur-0.2.3-arm64.dmg` and drag **Murmur** into **Applications**. Then open it from there. If macOS blocks the first launch, follow [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
+
+<img src="docs/images/install.png" width="520" alt="Drag the Murmur icon onto the Applications folder">
+
+### 2. Follow the setup window
+
+Setup shows one step at a time and moves on when macOS reports a permission. The settings page named in the last step depends on your macOS version.
+
+| Allow the microphone | Say your first words | Turn on automatic paste |
+| --- | --- | --- |
+| <img src="docs/images/setup-microphone.png" width="270" alt="Setup step with an Allow Microphone button"> | <img src="docs/images/setup-first-words.png" width="270" alt="Setup step showing the Fn shortcut and a practice sentence"> | <img src="docs/images/setup-paste.png" width="270" alt="Setup step with instructions for the paste permission and an Open System Settings button"> |
+
+### 3. Dictate
+
+Click where you want to write, hold **Fn**, speak, then let go. This indicator shows while Murmur listens, and your words appear at the cursor.
+
+<img src="docs/images/recording.png" width="228" alt="Recording indicator with a microphone and a moving wave">
+
+After setup, Murmur starts without a window and stays in the Dock and the menu bar. Setup returns only when a permission is missing. For lists, quotes and troubleshooting, choose **Setup Guide** from the menu-bar microphone or read the [setup walkthrough](docs/setup.html).
 
 macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
@@ -51,7 +75,7 @@ This builds the transcription and model-loader fixtures and runs them with netwo
 ## Contribute
 
 1. Create a branch for a focused change, for example `git switch -c feature/short-description`.
-2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system diagram](design/system.excalidraw) when adding a feature. Update the relevant spec with behavior and acceptance criteria. After changing `design/logo.svg`, run `bash scripts/make-icon.sh` to rebuild the app icon. Update this README when setup, runtime, deployment, or contribution steps change.
+2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system design](SYSTEM_DESIGN.md) when adding a feature. Update the relevant spec with behavior and acceptance criteria. After changing `design/logo.svg`, run `bash scripts/make-icon.sh` to rebuild the app icon. Update this README when setup, runtime, deployment, or contribution steps change.
 3. Run the checks below from the repository root after setup.
 
    ```sh
