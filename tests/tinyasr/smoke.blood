@@ -1,0 +1,120 @@
+namespace localflow_smoke
+
+@repr(transparent)
+@derive(Copy)
+priv struct Model {
+    priv raw: u64
+}
+
+@repr(transparent)
+@derive(Copy)
+priv struct Recording {
+    priv raw: u64
+}
+
+/// Bind the recorded-audio API from the pinned TinyASR header.
+priv extern service TinyAsr {
+    fn version() -> u32 = "tinyasr_version"
+    fn load(speech: std.ffi.CStr, vad: std.ffi.CStr, mut error: [u8]) -> Option<Model> = "tinyasr_load_file"
+    fn free(model: Model) = "tinyasr_free"
+    fn open(model: Model, language: std.ffi.CStr, beam: u32, mut error: [u8]) -> Option<Recording> = "tinyasr_file_new"
+    fn push(recording: Recording, samples: [f32]) = "tinyasr_file_push"
+    fn finish(recording: Recording) = "tinyasr_file_finish"
+    fn next(recording: Recording) -> Option<std.ffi.CStr> = "tinyasr_file_next"
+    fn close(recording: Recording) = "tinyasr_file_free"
+}
+
+@derive(std.Json)
+priv struct Word {
+    text: str
+    join: Option<bool>
+}
+
+/// Copy and decode each result before the next C call invalidates the string.
+priv fn drain(recording: Recording, mut transcript: str)
+needs { TinyAsr } fails { std.Malformed, std.json.Bad } {
+    while TinyAsr.next(recording) is .Some(batch) {
+        let words = std.json.decode<Vec<Word>>(batch.to_str()?)?
+        for word in words {
+            if !transcript.is_empty() && !(word.join ?? false) {
+                transcript.push(" ")
+            }
+            transcript.push(word.text)
+        }
+    }
+}
+
+priv fn report_error(error: Vec<u8>) needs { std.sys.Stdio } {
+    let end: u64 = 0
+    while end < error.len() && error[end] != 0 {
+        end += 1
+    }
+    let message = std.text.from_utf8_slice(error.view_of()[0..end]) ?? "TinyASR returned an unreadable error"
+    std.sys.Stdio.eprintln(message)
+}
+
+/// Feed a test fixture in one-second chunks of mono 16 kHz signed 16-bit little-endian PCM.
+priv fn transcribe(recording: Recording, bytes: [u8]) -> str
+needs { TinyAsr } fails { std.Malformed, std.json.Bad } {
+    let samples = Vec.with_capacity<f32>(16000)
+    let transcript = ""
+    for index in 0..(bytes.len() / 2) {
+        let offset = index * 2
+        let unsigned = bytes[offset].to_i32() + bytes[offset + 1].to_i32() * 256
+        let signed = if unsigned >= 32768 { unsigned - 65536 } else { unsigned }
+        samples.push(signed.to_f32() / 32768.0f32)
+        if samples.len() == 16000 {
+            TinyAsr.push(recording, samples.view_of())
+            drain(recording, mut transcript)?
+            samples.clear()
+        }
+    }
+    if !samples.is_empty() {
+        TinyAsr.push(recording, samples.view_of())
+        drain(recording, mut transcript)?
+    }
+    TinyAsr.finish(recording)
+    drain(recording, mut transcript)?
+    transcript
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
+fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let fixtures = std.os.args()
+    if fixtures.is_empty() {
+        std.sys.Stdio.eprintln("Pass one or more raw 16 kHz mono s16le PCM fixture paths.")
+        return 2u8
+    }
+    provide { TinyAsr } {
+        let version = TinyAsr.version()
+        if version < 10u32 {
+            std.sys.Stdio.eprintln("TinyASR ABI version 10 or newer is required by the pinned models.")
+            return 1u8
+        }
+        let error = Vec.filled<u8>(512, 0u8)
+        let .Some(model) = TinyAsr.load(
+            c".localflow/models/en-ru-uk.tzf", c".localflow/models/silero_vad.onnx",
+            mut error.items.slice_mut(0, 512)
+        ) else {
+            report_error(error)
+            return 1u8
+        }
+        defer TinyAsr.free(model)
+
+        for path in fixtures {
+            let bytes = std.sys.Fs.read(path)?
+            if bytes.len() % 2 != 0 {
+                std.sys.Stdio.eprintln("Invalid s16le PCM fixture: $path")
+                return 2u8
+            }
+            let .Some(recording) = TinyAsr.open(model, c"en", 0u32, mut error.items.slice_mut(0, 512)) else {
+                report_error(error)
+                return 1u8
+            }
+            defer TinyAsr.close(recording)
+            let transcript = transcribe(recording, bytes.view_of())?
+            std.sys.Stdio.write_out("$transcript\n")?
+        }
+        0u8
+    }
+}

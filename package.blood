@@ -1,0 +1,18 @@
+Package {
+    name: "localflow_smoke"
+    src: "tests/tinyasr"
+    entry: "localflow_smoke.main"
+    toolchain: "0.0.26"
+    caps: [.Fs, .Env, .Stdio]
+    ffi: Ffi {
+        symbols: [
+            "tinyasr_version", "tinyasr_load_file", "tinyasr_free",
+            "tinyasr_file_new", "tinyasr_file_push", "tinyasr_file_finish",
+            "tinyasr_file_next", "tinyasr_file_free"
+        ]
+        macos: Link {
+            lib_dirs: [".localflow/lib"]
+            libs: ["tinyasr"]
+        }
+    }
+}

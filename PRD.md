@@ -33,7 +33,7 @@ Use the [feature template](specs/feature-template.md) for future specs. The [edi
 
 ## Technical approach
 
-Blood owns the executable, session state, transcript assembly, and user-facing status. TinyASR remains an upstream Rust dependency exposed through its C API. First try Blood's native FFI against the arm64 static library and pinned header. Try a narrow C ABI shim for unsupported signatures or linking constraints. Keep native code limited to platform and ABI integration, with product behavior in Blood. If in-process linking remains blocked, document the failure and evaluate a local native helper behind the same Blood interface. [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
+Blood owns the executable, session state, transcript assembly, and user-facing status. TinyASR remains an upstream Rust dependency exposed through its C API. Step 1 verified direct FFI from Blood 0.0.26 to the pinned arm64 TinyASR static library. The fixture test is under `tests/tinyasr/` and the reproducible setup and results are in the [transcription spec](specs/local-transcription/README.md). [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
 
 Use a thin macOS bridge where required for microphone capture, global shortcut press and release events, focus inspection, and pasteboard access. Evaluate AVAudioEngine for capture. Verify that a registered shortcut can deliver both events while another app is focused. Verify which process or bundle needs permission before settling on a terminal executable or a minimal app bundle. [AVAudioEngine](https://developer.apple.com/documentation/avfaudio/avaudioengine) · [Microphone usage description](https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription)
 
@@ -51,12 +51,12 @@ Proposed layout for implementation:
 
 | Step | Deliverable | Exit check |
 | --- | --- | --- |
-| 1. Prove Blood and TinyASR | Pin a Blood release, record host/toolchain versions, build a pinned TinyASR revision, and provision its English and VAD assets | An arm64 Blood executable transcribes a known PCM fixture offline, including on a second run. Record exact commands, artifact versions, and any required shim. |
+| 1. Prove Blood and TinyASR | **Verified**. Pinned the toolchain, source, and model assets. | An arm64 Blood executable transcribed a known PCM fixture twice with network access denied and ignored silence between the recordings. |
 | 2. Prove macOS integration | Isolated capture, shortcut, focus, and paste checks on the target Mac | Confirm permission owner and setup, capture real microphone audio, verify shortcut press and release in both target apps, and test shortcut conflicts, focus changes, and clipboard behavior. |
 | 3. Wire the dictation loop | Integrate controller, capture, TinyASR, and insertion with status and recovery | Dictate into both apps without changing windows. Silence, permission denial, and target changes produce the expected outcomes in the feature specs. |
 | 4. Verify the personal release | Setup and troubleshooting instructions, automated checks, and an offline end-to-end run | Follow setup from a fresh checkout. Run the acceptance checks with networking disabled after setup and record latency and failures. |
 
-The user implements native and inference behavior unless they delegate it. Codex owns frontend status and controls, documentation, diagrams, automated tests, and verification.
+The user implements the production native and inference backend unless they delegate it. Codex owns frontend status and controls, documentation, diagrams, automated tests, and verification.
 
 ## Release evidence
 
@@ -66,6 +66,6 @@ The user implements native and inference behavior unless they delegate it. Codex
 
 ## Open questions
 
-- Which Blood release, minimum macOS version, Clang version, and native link setup work on the target Mac? Blood is pre-alpha, so pin the first proven combination. [Blood project](https://blood-lang.org/) · [Blood releases](https://github.com/anomalyco/blood/releases)
+- What minimum macOS version will we support? Step 1 verified one Apple Silicon host. Keep Blood pinned until another release passes the same fixture checks. [Blood releases](https://github.com/anomalyco/blood/releases)
 - Which everyday app should join TextEdit in the acceptance matrix? Use a browser text area for the initial check if no app is selected.
 - Can both target apps expose stable field identity and consume the paste before clipboard restoration? If either check fails, use the recovery behavior in the [insertion spec](specs/text-insertion/README.md).
