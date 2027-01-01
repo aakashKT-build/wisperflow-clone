@@ -3,7 +3,7 @@ import AVFoundation
 import ApplicationServices
 import Carbon
 
-struct LocalFlowError: LocalizedError {
+struct MurmurError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
@@ -17,7 +17,7 @@ final class Recognition {
         guard handle == 0 else { return }
         guard let speech = Bundle.main.url(forResource: "en-ru-uk", withExtension: "tzf"),
               let vad = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx")
-        else { throw LocalFlowError("The LocalFlow app is missing its speech model.") }
+        else { throw MurmurError("The Murmur app is missing its speech model.") }
 
         var output = [UInt8](repeating: 0, count: 2048)
         _ = blood_thread_enter()
@@ -30,12 +30,12 @@ final class Recognition {
             }
         }
         try checkTrap()
-        guard handle != 0 else { throw LocalFlowError(message(output)) }
+        guard handle != 0 else { throw MurmurError(message(output)) }
     }
 
     func transcribe(_ samples: [Float]) throws -> String {
         guard !samples.isEmpty else { return "" }
-        guard handle != 0 else { throw LocalFlowError("The speech model has not loaded.") }
+        guard handle != 0 else { throw MurmurError("The speech model has not loaded.") }
         _ = blood_thread_enter()
         defer { blood_thread_leave() }
         let initialCapacity = 8192 + samples.count / 16
@@ -48,14 +48,14 @@ final class Recognition {
                 }
             }
             try checkTrap()
-            if size < 0 { throw LocalFlowError(message(output)) }
+            if size < 0 { throw MurmurError(message(output)) }
             return Int(size)
         }
         var size = try run(&output)
         if size >= output.count {
             output = [UInt8](repeating: 0, count: size + 1)
             size = try run(&output)
-            guard size < output.count else { throw LocalFlowError("The transcript changed during decoding.") }
+            guard size < output.count else { throw MurmurError("The transcript changed during decoding.") }
         }
         return String(decoding: output.prefix(size), as: UTF8.self)
     }
@@ -71,7 +71,7 @@ final class Recognition {
     private func checkTrap() throws {
         if blood_last_trap_code() != 0 {
             let detail = blood_last_trap_msg().map { String(cString: $0) } ?? "The inference runtime stopped."
-            throw LocalFlowError(detail)
+            throw MurmurError(detail)
         }
     }
 
@@ -87,11 +87,14 @@ private struct Shortcut {
     static let all = [
         Shortcut(title: "⌥ Space", modifiers: UInt32(optionKey)),
         Shortcut(title: "⌃⌥ Space", modifiers: UInt32(controlKey | optionKey)),
-        Shortcut(title: "⌃⇧ Space", modifiers: UInt32(controlKey | shiftKey))
+        Shortcut(title: "⌃⇧ Space", modifiers: UInt32(controlKey | shiftKey)),
+        Shortcut(title: "Fn (🌐)", modifiers: 0)
     ]
+    /// The index is saved in preferences, so Fn stays after the older choices.
+    static let fn = 3
 }
 
-final class LocalFlowApp: NSObject, NSApplicationDelegate {
+final class MurmurApp: NSObject, NSApplicationDelegate {
     private enum State { case loading, idle, recording, processing, finishing, unavailable }
     private var state = State.loading
     private let recognition = Recognition()
@@ -100,7 +103,19 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private lazy var welcome = WelcomeWindow(target: self, microphoneAction: #selector(configureMicrophone),
                                               pasteAction: #selector(enablePaste), recordAction: #selector(toggleRecording),
                                               transcriptAction: #selector(previewTranscript),
-                                              guideAction: #selector(openSetupGuide))
+                                              guideAction: #selector(openSetupGuide),
+                                              shortcutAction: #selector(pickShortcut(_:)),
+                                              shortcuts: Shortcut.all.map(\.title))
+    private lazy var setup = SetupWindow(shortcuts: Shortcut.all.map(\.title), actions: SetupActions(
+        state: { [unowned self] in setupState },
+        allowMicrophone: { [unowned self] in configureMicrophone() },
+        chooseShortcut: { [unowned self] in chooseShortcut($0) },
+        openPasteSettings: { [unowned self] in openPasteSettings() },
+        finish: { [unowned self] in
+            UserDefaults.standard.set(true, forKey: "setupDone")
+            UserDefaults.standard.set(PasteTarget.isAllowed, forKey: "pasteGranted")
+            updateWelcome()
+        }))
     private var recorder: Recorder?
     private var target: Result<PasteTarget, PasteFailure>?
     private var recovery: String?
@@ -114,12 +129,15 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private var eventHandler: EventHandlerRef?
     private var registrationID: UInt32 = 0
     private var keyHeld = false
+    private var fnHold = FnKeyHold()
+    private var fnMonitors: [Any] = []
     private var recordingFromShortcut = false
     private var meterTimer: Timer?
     private var hideTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenu()
+        setupMainMenu()
         if CommandLine.arguments.contains("--preview-indicator") {
             indicator.show("Recording", icon: "mic.fill", recording: true)
             indicator.level(0.32)
@@ -133,14 +151,14 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
                                                name: .AVAudioEngineConfigurationChange, object: nil)
         setStatus("Loading speech model")
-        showWelcome()
+        if needsSetup { showSetup() }
         worker.async {
             let result = Result { try self.recognition.load() }
             DispatchQueue.main.async {
                 switch result {
                 case .success:
                     self.state = .idle
-                    self.setStatus(self.shortcutIndex.map { "Hold \(Shortcut.all[$0].title) to dictate" } ?? "Choose a shortcut")
+                    self.setStatus(self.readyStatus)
                 case .failure(let error):
                     self.state = .unavailable
                     self.setStatus(error.localizedDescription)
@@ -150,8 +168,23 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// A Dock app needs a main menu for the standard keyboard shortcuts.
+    private func setupMainMenu() {
+        let main = NSMenu()
+        for (title, items) in [
+            ("Murmur", [("Quit Murmur", #selector(NSApplication.terminate(_:)), "q")]),
+            ("Edit", [("Copy", #selector(NSText.copy(_:)), "c"), ("Select All", #selector(NSText.selectAll(_:)), "a")]),
+            ("Window", [("Close", #selector(NSWindow.performClose(_:)), "w")])
+        ] {
+            let submenu = NSMenu(title: title)
+            for (name, action, key) in items { submenu.addItem(withTitle: name, action: action, keyEquivalent: key) }
+            main.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+        }
+        NSApp.mainMenu = main
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWelcome()
+        if needsSetup { showSetup() } else { showWelcome() }
         return true
     }
 
@@ -174,16 +207,16 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
 
     private func setupMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
-        statusItem.button?.toolTip = "LocalFlow"
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        statusItem.button?.toolTip = "Murmur"
         let menu = NSMenu()
         menu.autoenablesItems = false
-        statusLabel = NSMenuItem(title: "LocalFlow", action: nil, keyEquivalent: "")
+        statusLabel = NSMenuItem(title: "Murmur", action: nil, keyEquivalent: "")
         menu.addItem(statusLabel)
 
-        let setup = NSMenuItem(title: "Open Setup Window…", action: #selector(showWelcome), keyEquivalent: "")
-        setup.target = self
-        menu.addItem(setup)
+        let open = NSMenuItem(title: "Open Murmur…", action: #selector(showWelcome), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
 
         let guide = NSMenuItem(title: "Setup Guide", action: #selector(openSetupGuide), keyEquivalent: "")
         guide.target = self
@@ -209,19 +242,14 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         copyItem.target = self
         copyItem.isEnabled = false
         menu.addItem(copyItem)
-        let access = NSMenuItem(title: "Enable Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
+        let access = NSMenuItem(title: "Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
         access.target = self
         menu.addItem(access)
-
-        let chatPaste = NSMenuItem(title: "Keyboard Paste in ChatGPT", action: #selector(toggleChatKeyboardPaste(_:)), keyEquivalent: "")
-        chatPaste.target = self
-        chatPaste.state = UserDefaults.standard.bool(forKey: PasteTarget.chatKeyboardPastePreference) ? .on : .off
-        menu.addItem(chatPaste)
         let microphone = NSMenuItem(title: "Microphone Privacy Settings…", action: #selector(openMicrophoneSettings), keyEquivalent: "")
         microphone.target = self
         menu.addItem(microphone)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit LocalFlow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApplication.shared
         menu.addItem(quit)
         statusItem.menu = menu
@@ -234,7 +262,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         ]
         let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
-            let app = Unmanaged<LocalFlowApp>.fromOpaque(userData).takeUnretainedValue()
+            let app = Unmanaged<MurmurApp>.fromOpaque(userData).takeUnretainedValue()
             var identifier = EventHotKeyID()
             let status = GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &identifier)
@@ -244,7 +272,12 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             return noErr
         }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
         guard result == noErr else { return }
-        let saved = UserDefaults.standard.integer(forKey: "shortcut")
+        // Modifier changes need no permission. The global monitor covers other apps, the local one our windows.
+        fnMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] in self?.fnChanged($0) },
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] in self?.fnChanged($0); return $0 }
+        ].compactMap { $0 }
+        let saved = UserDefaults.standard.object(forKey: "shortcut") as? Int ?? Shortcut.fn
         for index in [saved] + Shortcut.all.indices.filter({ $0 != saved }) where Shortcut.all.indices.contains(index) {
             if registerShortcut(index) { return }
         }
@@ -255,25 +288,62 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         if index == shortcutIndex { return true }
         var candidate: EventHotKeyRef?
         let identifier = EventHotKeyID(signature: 0x4C464C57, id: UInt32(index + 1))
-        let status = RegisterEventHotKey(UInt32(kVK_Space), Shortcut.all[index].modifiers,
-                                         identifier, GetApplicationEventTarget(), 0, &candidate)
-        guard status == noErr, let candidate else { return false }
+        if index == Shortcut.fn {
+            guard fnMonitors.count == 2 else { return false }
+        } else {
+            let status = RegisterEventHotKey(UInt32(kVK_Space), Shortcut.all[index].modifiers,
+                                             identifier, GetApplicationEventTarget(), 0, &candidate)
+            guard status == noErr, candidate != nil else { return false }
+        }
         if let hotkey { UnregisterEventHotKey(hotkey) }
         hotkey = candidate
         registrationID = identifier.id
         shortcutIndex = index
         keyHeld = false
+        fnHold = FnKeyHold()
         for item in shortcuts { item.state = item.tag == index ? .on : .off }
         return true
     }
 
-    @objc private func selectShortcut(_ sender: NSMenuItem) {
+    @objc private func selectShortcut(_ sender: NSMenuItem) { chooseShortcut(sender.tag) }
+    @objc private func pickShortcut(_ sender: NSPopUpButton) { chooseShortcut(sender.indexOfSelectedItem) }
+
+    private func chooseShortcut(_ index: Int) {
+        // Put the picker back on the active shortcut when the choice is refused.
+        defer { updateWelcome() }
         guard state == .idle || state == .loading else { return }
-        if registerShortcut(sender.tag) {
-            UserDefaults.standard.set(sender.tag, forKey: "shortcut")
-            if state == .idle { setStatus("Hold \(Shortcut.all[sender.tag].title) to dictate") }
+        if registerShortcut(index) {
+            UserDefaults.standard.set(index, forKey: "shortcut")
+            if state == .idle { setStatus(readyStatus) }
         } else {
             flash("Shortcut in use", icon: "exclamationmark.triangle")
+        }
+    }
+
+    /// macOS has its own action for Fn. 0 means Do Nothing; a missing value means the system default.
+    private var fnHasSystemAction: Bool {
+        CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int != 0
+    }
+
+    private var readyStatus: String {
+        shortcutIndex.map { "Hold \(Shortcut.all[$0].title) to dictate" } ?? "Choose a shortcut"
+    }
+
+    private func fnChanged(_ event: NSEvent) {
+        guard shortcutIndex == Shortcut.fn else { return }
+        func typed() -> UInt32 { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }
+        let time = event.timestamp
+        switch fnHold.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags, at: time, typed: typed()) {
+        case .down:
+            DispatchQueue.main.asyncAfter(deadline: .now() + FnKeyHold.countDelay) { [weak self] in
+                self?.fnHold.setBaseline(typed: typed(), forPressAt: time)
+            }
+            shortcutEvent(down: true)
+        case .up: shortcutEvent(down: false)
+        case .cancelled:
+            keyHeld = false
+            if recordingFromShortcut { cancelRecording(readyStatus) }
+        case nil: break
         }
     }
 
@@ -313,7 +383,8 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             return
         }
         let recorder = Recorder()
-        let target = fromShortcut ? PasteTarget.capture() : nil
+        // In Murmur's own windows the transcript is shown there instead of pasted.
+        let target = fromShortcut && !NSApp.isActive ? PasteTarget.capture() : nil
         do {
             try recorder.start()
             self.recorder = recorder
@@ -343,14 +414,14 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         meterTimer?.invalidate()
         let destination = target
         target = nil
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
         do {
             let samples = try recorder.finish()
             state = .processing
             indicator.show("Transcribing", icon: "waveform")
             setStatus("Transcribing")
             worker.async {
-                let result = Result { try self.recognition.transcribe(samples) }
+                let result = Result { TextFormat.apply(try self.recognition.transcribe(samples)) }
                 DispatchQueue.main.async { self.receive(result, destination: destination) }
             }
         } catch {
@@ -383,16 +454,13 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                 }
             }
             switch delivery {
-            case .success(.inserted):
-                setStatus("Transcript inserted.")
-                flash("Inserted", icon: "checkmark")
-            case .success(.sent):
+            case .success:
                 state = .finishing
                 setStatus("Paste sent. Copy Last Transcript is available.")
                 flash("Paste sent", icon: "checkmark")
             case .failure(let error):
                 setStatus("\(error.localizedDescription) Use Copy Last Transcript.")
-                flash("Ready to copy", icon: "doc.on.doc")
+                flash(error.shortReason, icon: "exclamationmark.triangle", duration: 3)
             case nil:
                 setStatus("Transcript ready. Choose View Transcript or Copy Last Transcript.")
                 flash("Ready to copy", icon: "doc.on.doc")
@@ -408,14 +476,19 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
 
     @objc private func interrupted() {
         keyHeld = false
+        fnHold = FnKeyHold()
+        cancelRecording("Recording ended when the input changed or the Mac locked.")
+    }
+
+    private func cancelRecording(_ message: String) {
         guard state == .recording else { return }
         recorder?.cancel()
         recorder = nil
         target = nil
         meterTimer?.invalidate()
         state = .idle
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "LocalFlow")
-        setStatus("Recording ended when the input changed or the Mac locked.")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        setStatus(message)
         indicator.hide()
     }
 
@@ -459,32 +532,39 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func toggleChatKeyboardPaste(_ sender: NSMenuItem) {
-        let preference = PasteTarget.chatKeyboardPastePreference
-        if UserDefaults.standard.bool(forKey: preference) {
-            UserDefaults.standard.set(false, forKey: preference)
-            sender.state = .off
-            return
-        }
-
-        let alert = NSAlert()
-        alert.messageText = "Use keyboard paste in ChatGPT?"
-        alert.informativeText = "If ChatGPT’s editor cannot be identified, LocalFlow will send Command–V through macOS to the original ChatGPT window. Keep the cursor in the message box until dictation finishes."
-        alert.addButton(withTitle: "Enable Keyboard Paste")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        UserDefaults.standard.set(true, forKey: preference)
-        sender.state = .on
-        setStatus("Keyboard paste in ChatGPT is enabled.")
+    @objc private func enablePaste() {
+        if PasteTarget.isAllowed { openPasteSettings() } else { showSetup() }
     }
 
-    @objc private func enablePaste() {
-        if PasteTarget.requestTextEditPermission() {
-            setStatus("TextEdit can be accessed. Try dictating in a blank document.")
-        } else {
-            setStatus("Allow LocalFlow to access TextEdit in macOS settings, then try a blank document.")
+    private func openPasteSettings() {
+        if !PasteTarget.isAllowed { PasteTarget.requestPermission() }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
+    }
+
+    /// True until setup is finished, and again when a permission that was given has gone.
+    private var needsSetup: Bool {
+        let defaults = UserDefaults.standard
+        return !defaults.bool(forKey: "setupDone") ||
+            AVCaptureDevice.authorizationStatus(for: .audio) != .authorized ||
+            (defaults.bool(forKey: "pasteGranted") && !PasteTarget.isAllowed)
+    }
+
+    private var setupState: SetupState {
+        let microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().path
+        return SetupState(installed: ["/Applications", NSHomeDirectory() + "/Applications"].contains(folder),
+                          microphoneAllowed: microphone == .authorized,
+                          microphoneDenied: microphone == .denied || microphone == .restricted,
+                          pasteAllowed: PasteTarget.isAllowed, pastePerApp: PasteTarget.isPerApp,
+                          pastePage: PasteTarget.settingsPage, status: statusLabel.title, transcript: recovery,
+                          shortcut: shortcutIndex, canChangeShortcut: state == .idle || state == .loading,
+                          fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction)
+    }
+
+    private func showSetup() {
+        setup.show(finishedBefore: UserDefaults.standard.bool(forKey: "setupDone"))
     }
 
     @objc private func openSetupGuide() {
@@ -507,8 +587,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async {
-                let shortcut = self.shortcutIndex.map { "Hold \((Shortcut.all[$0].title)) to dictate" } ?? "Choose a shortcut"
-                self.setStatus(granted ? shortcut : "Microphone permission is off")
+                self.setStatus(granted ? self.readyStatus : "Microphone permission is off")
             }
         }
     }
@@ -529,13 +608,16 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         welcome.update(statusLabel.title,
                        microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
                        canRecord: state == .idle || state == .recording,
-                       recording: state == .recording, hasTranscript: recovery != nil)
+                       recording: state == .recording, hasTranscript: recovery != nil,
+                       shortcut: shortcutIndex, canChangeShortcut: state == .idle || state == .loading,
+                       fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction,
+                       pasteAllowed: PasteTarget.isAllowed)
     }
 
-    private func flash(_ text: String, icon: String) {
+    private func flash(_ text: String, icon: String, duration: TimeInterval = 1.45) {
         hideTimer?.invalidate()
         indicator.show(text, icon: icon)
-        hideTimer = Timer.scheduledTimer(withTimeInterval: 1.45, repeats: false) { [weak self] _ in
+        hideTimer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in
             self?.indicator.hide()
         }
     }
@@ -546,7 +628,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
     try recognition.load()
     for path in paths {
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        guard bytes.count % 2 == 0 else { throw LocalFlowError("Expected raw signed little-endian 16-bit audio.") }
+        guard bytes.count % 2 == 0 else { throw MurmurError("Expected raw signed little-endian 16-bit audio.") }
         let samples = bytes.withUnsafeBytes { buffer -> [Float] in
             stride(from: 0, to: buffer.count, by: 2).map { index in
                 let value = UInt16(buffer[index]) | UInt16(buffer[index + 1]) << 8
@@ -558,7 +640,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
 }
 
 @main
-enum LocalFlowMain {
+enum MurmurMain {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "--transcribe-pcm" {
             do { try transcribeFixtures(Array(CommandLine.arguments.dropFirst(2))) }
@@ -569,8 +651,8 @@ enum LocalFlowMain {
             return
         }
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        let delegate = LocalFlowApp()
+        app.setActivationPolicy(.regular)
+        let delegate = MurmurApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }

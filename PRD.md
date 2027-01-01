@@ -1,4 +1,4 @@
-# LocalFlow product requirements
+# Murmur product requirements
 
 **Status** Installable preview · **Milestone** v0.1 personal MVP
 
@@ -16,11 +16,11 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 ## Proposed v0.1 scope
 
 1. Set up the Blood executable and the English TinyASR model and VAD assets locally. After setup, launch and dictate offline.
-2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording and processing in a floating indicator. Show the shortcut and guide first-time users through microphone access, a test recording, and optional automatic paste. Include a setup guide accessible from the window and menu bar. Let users start and stop a recording and view its transcript from the window if the shortcut is unresponsive. Put shortcut and recovery actions in the menu bar.
+2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording and processing in a floating indicator. Guide first-time users one step at a time through installation, microphone access, a practice sentence, and optional automatic paste. After setup, start without a window, with an icon in the Dock and the menu bar, and reopen setup only when a permission is missing. Include a setup guide accessible from the window and menu bar. Let users start and stop a recording and view its transcript from the window if the shortcut is unresponsive. Put shortcut and recovery actions in the menu bar.
 3. Paste the final transcript once into the original focused field when the target can still be verified. Provide a local preview and explicit copy action when automatic insertion is unavailable or skipped.
 4. Keep audio and transcript data in memory, with no app-managed history, telemetry, or audio files. The system clipboard and destination app may retain text the user chooses to insert or copy. Make that behavior clear in setup instructions.
 
-The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Offer Option+Space as the first shortcut choice with alternatives in the menu bar. Live partials, rewriting, custom vocabulary, other languages, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
+The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Use the Fn key as the default shortcut, with Option+Space and two other combinations as alternatives. Live partials, rewriting, custom vocabulary, other languages, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
 
 ## Feature specs
 
@@ -28,13 +28,15 @@ The first target is English dictation into ordinary editable fields, with TextEd
 | --- | --- |
 | Local transcription | [Compatible model setup and recorded-audio recognition](specs/local-transcription/README.md) |
 | Dictation session | [Shortcut, microphone, status, and session lifecycle](specs/dictation-session/README.md) |
+| Text formatting | [Numbered lists and quotation marks](specs/text-formatting/README.md) |
 | Text insertion | [Target checks, clipboard, and recovery](specs/text-insertion/README.md) |
+| First-run setup | [One step at a time, shown only until finished](specs/first-run-setup/README.md) |
 
 Use the [feature template](specs/feature-template.md) for future specs. The [editable Excalidraw diagram](design/system.excalidraw) shows the proposed runtime and one-time setup boundaries.
 
 ## Technical approach
 
-Blood owns the model lifecycle, recording-session inference, and transcript assembly. Swift and AppKit implement the macOS executable, session UI, and platform adapters. TinyASR remains an upstream Rust dependency exposed through its C API. Step 1 verified direct FFI from Blood 0.0.26 to the pinned arm64 TinyASR static library. The fixture test is under `tests/tinyasr/` and the reproducible setup and results are in the [transcription spec](specs/local-transcription/README.md). [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
+Blood owns the model lifecycle, recording-session inference, and transcript assembly. Swift and AppKit implement the macOS executable, session UI, platform adapters, and list and quote formatting. TinyASR remains an upstream Rust dependency exposed through its C API. Step 1 verified direct FFI from Blood 0.0.26 to the pinned arm64 TinyASR static library. The fixture test is under `tests/tinyasr/` and the reproducible setup and results are in the [transcription spec](specs/local-transcription/README.md). [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
 
 The desktop adapter uses AVAudioEngine for microphone input, registered macOS hotkeys for press and release, and AppKit for the menu and recording indicator. Automatic paste checks the destination app’s permission and revalidates the original editable field before inserting. Preview and copy are available from the menu. The [README](README.md) documents installation, permissions, and packaging.
 

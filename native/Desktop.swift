@@ -17,25 +17,32 @@ enum PasteFailure: LocalizedError {
         case .unsupportedField: return "This field does not support automatic paste."
         case .secureInput: return "Automatic paste is paused while secure input is active."
         case .focusChanged: return "The original text field lost focus."
-        case .clipboardUnavailable: return "LocalFlow could not use the clipboard safely."
+        case .clipboardUnavailable: return "Murmur could not use the clipboard safely."
         case .modifiersHeld: return "Release the shortcut keys before pasting."
-        case .insertionFailed: return "The target app could not confirm insertion."
+        case .insertionFailed: return "macOS could not send the paste."
+        }
+    }
+
+    /// Fits the floating indicator. The menu and setup window show the full description.
+    var shortReason: String {
+        switch self {
+        case .permission: return "Paste not allowed"
+        case .unsupportedField: return "No text box found"
+        case .secureInput: return "Secure input is on"
+        case .focusChanged: return "Text box changed"
+        case .clipboardUnavailable: return "Clipboard busy"
+        case .modifiersHeld: return "Shortcut still held"
+        case .insertionFailed: return "Paste failed"
         }
     }
 }
 
-enum PasteDelivery {
-    case inserted, sent
-}
-
-/// A focused editable field captured when the shortcut goes down.
+/// The paste destination captured when the shortcut goes down. Web-based editors often hide their text field,
+/// so those targets keep the front window instead and receive Command-V.
 struct PasteTarget {
     private let pid: pid_t
     private let field: AXUIElement?
     private let keyboardWindow: CGWindowID?
-
-    static let chatKeyboardPastePreference = "chatKeyboardPaste"
-    private static let chatBundleIdentifier = "com.openai.codex"
 
     // Older SDKs omit the public per-app option. Resolve it only when the runtime provides it.
     private static let targetOption: String? = {
@@ -51,12 +58,24 @@ struct PasteTarget {
         return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
-    static func requestTextEditPermission() -> Bool {
-        isTrusted(in: "com.apple.TextEdit", prompt: true)
+    static var isPerApp: Bool { targetOption != nil }
+    /// With per-app access, this is true once any app is allowed.
+    static var isAllowed: Bool { AXIsProcessTrusted() }
+
+    static var settingsPage: String {
+        if isPerApp { return "System & App Protection Override" }
+        return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+            ? "Device Control and Data Access" : "Accessibility"
+    }
+
+    /// Asking also adds Murmur to the settings list. TextEdit is the sample app where macOS needs one.
+    static func requestPermission() {
+        _ = isTrusted(in: "com.apple.TextEdit", prompt: true)
     }
 
     static func capture() -> Result<PasteTarget, PasteFailure> {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return .failure(.unsupportedField) }
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != getpid() else { return .failure(.unsupportedField) }
         guard isTrusted(in: app.bundleIdentifier) else {
             return .failure(.permission(app.localizedName ?? "the target app"))
         }
@@ -85,10 +104,6 @@ struct PasteTarget {
             }
             if textRole { break }
             candidate = relatedElement(field, kAXParentAttribute)
-        }
-        guard app.bundleIdentifier == chatBundleIdentifier,
-              UserDefaults.standard.bool(forKey: chatKeyboardPastePreference) else {
-            return .failure(.unsupportedField)
         }
         guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
         guard let window = frontWindow(for: app.processIdentifier) else { return .failure(.unsupportedField) }
@@ -136,42 +151,41 @@ struct PasteTarget {
         }
         switch Self.capture() {
         case .success(let current):
-            let sameField: Bool
-            switch (current.field, field) {
-            case (let first?, let second?): sameField = CFEqual(first, second)
-            case (nil, nil): sameField = true
-            default: sameField = false
+            guard current.pid == pid else { return .failure(.focusChanged) }
+            guard let keyboardWindow else {
+                guard current.keyboardWindow == nil, let field, let now = current.field, CFEqual(now, field)
+                else { return .failure(.focusChanged) }
+                return .success(())
             }
-            return current.pid == pid && current.keyboardWindow == keyboardWindow && sameField
+            guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
+            return Self.frontWindow(for: pid) == keyboardWindow && focusIsCompatible(with: current.field)
                 ? .success(()) : .failure(.focusChanged)
         case .failure(let error): return .failure(error)
         }
     }
 
-    /// Prefer replacing the current selection through Accessibility, with no clipboard traffic.
-    func paste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
-        stillFocused().flatMap {
-            if keyboardWindow == nil, let field, Self.isWritable(field, kAXSelectedTextAttribute) {
-                let result = AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
-                if result == .success { return .success(.inserted) }
-                // A timeout can leave the edit's outcome unknown. Avoid a second insertion.
-                guard [.attributeUnsupported, .notImplemented].contains(result) else {
-                    return .failure(.insertionFailed)
-                }
-            }
-            return sendPaste(text, completion: completion)
+    /// Browser engines can start exposing their fields only after the first query, so focus may move from
+    /// nothing, or from a container, to a field inside it while the user stays in the same place.
+    private func focusIsCompatible(with current: AXUIElement?) -> Bool {
+        guard let field, let current else { return true }
+        var candidate: AXUIElement? = current
+        for _ in 0..<40 {
+            guard let element = candidate else { return false }
+            if CFEqual(element, field) { return true }
+            candidate = Self.relatedElement(element, kAXParentAttribute)
         }
+        return false
     }
 
     var waitingForKeyboardModifiers: Bool {
-        guard keyboardWindow != nil else { return false }
         let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
         let pressed = CGEventSource.flagsState(.combinedSessionState)
             .union(CGEventSource.flagsState(.hidSystemState))
         return !pressed.intersection(modifiers).isEmpty
     }
 
-    private func sendPaste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
+    /// Always Command-V. Slack reports success for an Accessibility insertion and then drops the text.
+    func paste(_ text: String, completion: @escaping () -> Void) -> Result<Void, PasteFailure> {
         guard !waitingForKeyboardModifiers else { return .failure(.modifiersHeld) }
         // On granular-access macOS releases, capture() checks the actual destination.
         // The global keyboard preflight can be false with a valid per-app grant.
@@ -180,14 +194,10 @@ struct PasteTarget {
         }
         guard let source = CGEventSource(stateID: .combinedSessionState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false),
+              let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true),
+              let commandUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
         else { return .failure(.insertionFailed) }
-
-        let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true)
-        let commandUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
-        if keyboardWindow != nil && (commandDown == nil || commandUp == nil) {
-            return .failure(.insertionFailed)
-        }
 
         let board = NSPasteboard.general
         let before = board.changeCount
@@ -218,28 +228,32 @@ struct PasteTarget {
             restore()
             return .failure(error)
         }
+        guard !waitingForKeyboardModifiers else {
+            restore()
+            return .failure(.modifiersHeld)
+        }
+        commandDown.flags = .maskCommand
         down.flags = .maskCommand
         up.flags = .maskCommand
-        if let commandDown, let commandUp, keyboardWindow != nil {
-            guard !waitingForKeyboardModifiers else {
-                restore()
-                return .failure(.modifiersHeld)
-            }
-            commandDown.flags = .maskCommand
-            commandUp.flags = []
-            for event in [commandDown, down, up, commandUp] {
-                event.post(tap: .cgSessionEventTap)
-            }
-        } else {
-            down.postToPid(pid)
-            up.postToPid(pid)
+        commandUp.flags = []
+        for event in [commandDown, down, up, commandUp] {
+            event.post(tap: .cgSessionEventTap)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             restore()
             completion()
         }
-        return .success(.sent)
+        return .success(())
     }
+}
+
+/// Colors from design/logo.svg, shared by everything drawn in the recording indicator.
+private enum Palette {
+    static let top = NSColor(srgbRed: 0.227, green: 0.200, blue: 0.282, alpha: 0.98)
+    static let bottom = NSColor(srgbRed: 0.106, green: 0.086, blue: 0.141, alpha: 0.98)
+    static let rim = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 0.35)
+    static let mark = NSColor(srgbRed: 0.95, green: 0.94, blue: 0.97, alpha: 1)
+    static let wave = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 1)
 }
 
 /// A compact non-activating status panel anchored to the screen with the pointer.
@@ -262,16 +276,19 @@ final class RecordingPanel {
         panel.animationBehavior = .none
 
         let surface = NSView(frame: frame)
+        let background = CAGradientLayer()
+        background.colors = [Palette.bottom.cgColor, Palette.top.cgColor]
+        surface.layer = background
         surface.wantsLayer = true
-        surface.layer?.backgroundColor = NSColor(srgbRed: 0.075, green: 0.09, blue: 0.13, alpha: 0.98).cgColor
         surface.layer?.cornerRadius = 26
         surface.layer?.borderWidth = 1
-        surface.layer?.borderColor = NSColor(white: 1, alpha: 0.16).cgColor
+        surface.layer?.borderColor = Palette.rim.cgColor
         symbol.frame = NSRect(x: 17, y: 16, width: 20, height: 20)
         symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         title.frame = NSRect(x: 48, y: 16, width: 135, height: 20)
         title.font = .systemFont(ofSize: 14, weight: .semibold)
-        title.textColor = .white
+        title.textColor = Palette.mark
+        symbol.contentTintColor = Palette.mark
         wave.frame = NSRect(x: 181, y: 13, width: 29, height: 26)
         [symbol, title, wave].forEach(surface.addSubview)
         panel.contentView = surface
@@ -280,7 +297,6 @@ final class RecordingPanel {
     func show(_ text: String, icon: String, recording: Bool = false) {
         title.stringValue = text
         symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: text)
-        symbol.contentTintColor = recording ? NSColor(srgbRed: 0.98, green: 0.37, blue: 0.43, alpha: 1) : .white
         title.frame.size.width = recording ? 130 : 167
         wave.isHidden = !recording
         let pointer = NSEvent.mouseLocation
@@ -299,7 +315,7 @@ private final class Waveform: NSView {
     var level: CGFloat = 0 { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(srgbRed: 0.98, green: 0.37, blue: 0.43, alpha: 1).setFill()
+        Palette.wave.setFill()
         for (index, weight) in [0.37, 0.75, 1, 0.67, 0.43].enumerated() {
             let height = 4 + min(1, level * 3) * weight * 22
             let bar = NSRect(x: CGFloat(index) * 6, y: (bounds.height - height) / 2,

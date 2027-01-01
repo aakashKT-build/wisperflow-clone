@@ -8,9 +8,9 @@ Global push-to-talk is confirmed. The preview supports one recording at a time, 
 
 ## Behavior
 
-On shortcut press, check capture readiness and ask the desktop adapter for the frontmost app and focused field. Show Recording and capture audio in memory while the shortcut is held, with no fixed recording duration. During capture, show a compact, non-activating indicator with a microphone icon and a waveform driven by input level. If the destination cannot be identified, continue in copy-only mode.
+On shortcut press, check capture readiness and ask the desktop adapter for the frontmost app and focused field. Show Recording and capture audio in memory while the shortcut is held, with no fixed recording duration. During capture, show a compact, non-activating indicator with a microphone icon and a waveform driven by input level, in the colors of the app logo. If the destination cannot be identified, continue in copy-only mode.
 
-On shortcut release, stop capture and send the buffered audio to TinyASR once. Show Transcribing while it runs. If the user releases before capture starts, cancel the pending start and close any stream it opened. Ignore key repeats, duplicate releases, and new presses during transcription.
+On shortcut release, stop capture and send the buffered audio to TinyASR once. Show Transcribing while it runs. If the user releases before capture starts, cancel the pending start and close any stream it opened. Holding Fn is the default shortcut. Discard the recording when Fn is tapped for less than 0.3 seconds, another modifier joins it, or the system key count shows typing during the hold. That count is refreshed about twice a second, so a quick combination such as Fn–Arrow may still be transcribed. Ignore key repeats, duplicate releases, and new presses during transcription.
 
 Report readiness, shortcut conflicts, permission denial, microphone failure, and no speech in plain language. On cancellation or exit, stop capture, discard in-flight audio or text, and suppress pending paste. Shut down native resources after active work completes.
 
