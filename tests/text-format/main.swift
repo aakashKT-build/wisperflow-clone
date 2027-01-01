@@ -16,6 +16,12 @@ check("My list is, number 1, finish the report, number 2, send the email, and nu
       "My list is:\n1. Finish the report\n2. Send the email\n3. Book the flight")
 check("Step 1, open the door, step two, walk inside.", "1. Open the door\n2. Walk inside")
 check("One. Buy milk. Two. Call mom.", "1. Buy milk\n2. Call mom")
+check("So we need to buy number one milk, number two bread and number three eggs.",
+      "So we need to buy:\n1. Milk\n2. Bread\n3. Eggs")
+check("We need to buy number 1, milk, number 2, bread.", "We need to buy:\n1. Milk\n2. Bread")
+unchanged("So we need to buy number one milk, bread...")
+unchanged("He is number one and she is number two.")
+unchanged("The number one reason is cost, number two is time, number three is risk.")
 unchanged("I have one dog, two cats and three birds at home.")
 unchanged("One dog, two cats, three birds.")
 unchanged("1, 2, 3, go!")

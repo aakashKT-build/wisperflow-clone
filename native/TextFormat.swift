@@ -13,8 +13,10 @@ enum TextFormat {
                                   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
                                   "eighteen", "nineteen", "twenty"]
     // A number counts as a marker only at the start of a phrase: “: one, open the door, two, go in”.
+    // Saying “number” is explicit enough to work mid-phrase: “we need number one milk”, but not “the number one reason”.
     private static let marker = regex(
-        "(?:^|[.,:;!?…\\n])\\s*(?:and\\s+|then\\s+)?((?:number|step|point|item)\\s+)?(" + numbers.joined(separator: "|") +
+        "(?:(?:^|[.,:;!?…\\n])\\s*(?:and\\s+|then\\s+)?|" +
+        "(?<!\\b(?:the|my|our|your|his|her|their|its|a|is|are|was)\\s)\\b(?:(?:and|then)\\s+)?(?=number\\s))((?:number|step|point|item)\\s+)?(" + numbers.joined(separator: "|") +
         "|1[0-9]|20|[1-9])(?![\\w'’%-]|[.:,]\\d)(\\s*[.,:;)])?")
 
     private struct Marker {
