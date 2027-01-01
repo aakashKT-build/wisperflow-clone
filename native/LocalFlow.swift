@@ -212,6 +212,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         let access = NSMenuItem(title: "Enable Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
         access.target = self
         menu.addItem(access)
+
+        let chatPaste = NSMenuItem(title: "Keyboard Paste in ChatGPT", action: #selector(toggleChatKeyboardPaste(_:)), keyEquivalent: "")
+        chatPaste.target = self
+        chatPaste.state = UserDefaults.standard.bool(forKey: PasteTarget.chatKeyboardPastePreference) ? .on : .off
+        menu.addItem(chatPaste)
         let microphone = NSMenuItem(title: "Microphone Privacy Settings…", action: #selector(openMicrophoneSettings), keyEquivalent: "")
         microphone.target = self
         menu.addItem(microphone)
@@ -355,7 +360,15 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func receive(_ result: Result<String, Error>, destination: Result<PasteTarget, PasteFailure>?) {
+    private func receive(_ result: Result<String, Error>, destination: Result<PasteTarget, PasteFailure>?,
+                         modifierRetries: Int = 6) {
+        if modifierRetries > 0, case .success(let text) = result, !text.isEmpty,
+           case .success(let target)? = destination, target.waitingForKeyboardModifiers {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                self?.receive(result, destination: destination, modifierRetries: modifierRetries - 1)
+            }
+            return
+        }
         state = .idle
         switch result {
         case .success(let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
@@ -444,6 +457,26 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         if state == .idle || state == .finishing {
             flash("Copied", icon: "checkmark")
         }
+    }
+
+    @objc private func toggleChatKeyboardPaste(_ sender: NSMenuItem) {
+        let preference = PasteTarget.chatKeyboardPastePreference
+        if UserDefaults.standard.bool(forKey: preference) {
+            UserDefaults.standard.set(false, forKey: preference)
+            sender.state = .off
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Use keyboard paste in ChatGPT?"
+        alert.informativeText = "If ChatGPT’s editor cannot be identified, LocalFlow will send Command–V through macOS to the original ChatGPT window. Keep the cursor in the message box until dictation finishes."
+        alert.addButton(withTitle: "Enable Keyboard Paste")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        UserDefaults.standard.set(true, forKey: preference)
+        sender.state = .on
+        setStatus("Keyboard paste in ChatGPT is enabled.")
     }
 
     @objc private func enablePaste() {

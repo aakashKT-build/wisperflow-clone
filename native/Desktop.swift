@@ -5,16 +5,20 @@ import Carbon
 enum PasteFailure: LocalizedError {
     case permission(String)
     case unsupportedField
+    case secureInput
     case focusChanged
     case clipboardUnavailable
+    case modifiersHeld
     case insertionFailed
 
     var errorDescription: String? {
         switch self {
         case .permission(let app): return "Allow automatic paste in \(app), then try again."
         case .unsupportedField: return "This field does not support automatic paste."
+        case .secureInput: return "Automatic paste is paused while secure input is active."
         case .focusChanged: return "The original text field lost focus."
         case .clipboardUnavailable: return "LocalFlow could not use the clipboard safely."
+        case .modifiersHeld: return "Release the shortcut keys before pasting."
         case .insertionFailed: return "The target app could not confirm insertion."
         }
     }
@@ -27,7 +31,11 @@ enum PasteDelivery {
 /// A focused editable field captured when the shortcut goes down.
 struct PasteTarget {
     private let pid: pid_t
-    private let field: AXUIElement
+    private let field: AXUIElement?
+    private let keyboardWindow: CGWindowID?
+
+    static let chatKeyboardPastePreference = "chatKeyboardPaste"
+    private static let chatBundleIdentifier = "com.openai.codex"
 
     // Older SDKs omit the public per-app option. Resolve it only when the runtime provides it.
     private static let targetOption: String? = {
@@ -54,59 +62,72 @@ struct PasteTarget {
         }
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.35)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
-            return .failure(.unsupportedField)
-        }
-        var field = focused as! AXUIElement
+        let focused = relatedElement(element, kAXFocusedUIElementAttribute)
+        var candidate = focused
         // Rich editors can expose a text leaf as focused and the editor as its parent.
         for _ in 0..<5 {
+            guard let field = candidate else { break }
             var role: CFTypeRef?
             var subrole: CFTypeRef?
             let subroleResult = AXUIElementCopyAttributeValue(field, kAXSubroleAttribute as CFString, &subrole)
+            if subrole as? String == "AXSecureTextField" { return .failure(.secureInput) }
             guard [.success, .noValue, .attributeUnsupported].contains(subroleResult),
-                  subrole as? String != "AXSecureTextField",
                   AXUIElementCopyAttributeValue(field, kAXRoleAttribute as CFString, &role) == .success,
-                  let name = role as? String else { return .failure(.unsupportedField) }
-            let target = PasteTarget(pid: app.processIdentifier, field: field)
-            if target.isEditor(role: name) { return .success(target) }
-            // An explicit text control that is disabled or read-only cannot borrow editability
-            // from a container.
-            if [kAXTextFieldRole, kAXTextAreaRole].contains(name) { break }
-
-            var parent: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(field, kAXParentAttribute as CFString, &parent) == .success,
-                  let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
-            field = parent as! AXUIElement
+                  let name = role as? String else { break }
+            let enabled = boolAttribute(field, kAXEnabledAttribute)
+            let editable = boolAttribute(field, "AXEditable")
+            if enabled == false { return .failure(.unsupportedField) }
+            let textRole = [kAXTextFieldRole, kAXTextAreaRole].contains(name)
+            if textRole && editable == false { return .failure(.unsupportedField) }
+            if editable != false && (editable == true || isWritable(field, kAXSelectedTextAttribute) ||
+                (textRole && (isWritable(field, kAXValueAttribute) || hasTextSelection(field)))) {
+                return .success(PasteTarget(pid: app.processIdentifier, field: field, keyboardWindow: nil))
+            }
+            if textRole { break }
+            candidate = relatedElement(field, kAXParentAttribute)
         }
-        return .failure(.unsupportedField)
+        guard app.bundleIdentifier == chatBundleIdentifier,
+              UserDefaults.standard.bool(forKey: chatKeyboardPastePreference) else {
+            return .failure(.unsupportedField)
+        }
+        guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
+        guard let window = frontWindow(for: app.processIdentifier) else { return .failure(.unsupportedField) }
+        return .success(PasteTarget(pid: app.processIdentifier, field: focused, keyboardWindow: window))
     }
 
-    private func isEditor(role: String) -> Bool {
-        var enabled: CFTypeRef?
-        if AXUIElementCopyAttributeValue(field, kAXEnabledAttribute as CFString, &enabled) == .success,
-           enabled as? Bool == false { return false }
-
-        var editable: CFTypeRef?
-        let editableResult = AXUIElementCopyAttributeValue(field, "AXEditable" as CFString, &editable)
-        if editableResult == .success, let editable = editable as? Bool { return editable }
-
-        if isWritable(kAXSelectedTextAttribute) { return true }
-        guard [kAXTextFieldRole, kAXTextAreaRole].contains(role) else { return false }
-        if isWritable(kAXValueAttribute) { return true }
-
-        // Some WebKit and Chromium editors accept keyboard paste at the caret but
-        // expose neither AXValue nor AXSelectedText as writable.
-        var selectedRange: CFTypeRef?
-        return AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &selectedRange) == .success &&
-            selectedRange != nil
+    private static func relatedElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
     }
 
-    private func isWritable(_ attribute: String) -> Bool {
+    private static func boolAttribute(_ field: AXUIElement, _ attribute: String) -> Bool? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(field, attribute as CFString, &value) == .success else { return nil }
+        return value as? Bool
+    }
+
+    private static func hasTextSelection(_ field: AXUIElement) -> Bool {
+        var range: CFTypeRef?
+        return AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &range) == .success &&
+            range != nil
+    }
+
+    private static func isWritable(_ field: AXUIElement, _ attribute: String) -> Bool {
         var writable = DarwinBoolean(false)
         return AXUIElementIsAttributeSettable(field, attribute as CFString, &writable) == .success &&
             writable.boolValue
+    }
+
+    private static func frontWindow(for pid: pid_t) -> CGWindowID? {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                       kCGNullWindowID) as? [[String: Any]] else { return nil }
+        let window = windows.first {
+            $0[kCGWindowOwnerPID as String] as? pid_t == pid &&
+            $0[kCGWindowLayer as String] as? Int == 0
+        }
+        return window?[kCGWindowNumber as String] as? CGWindowID
     }
 
     private func stillFocused() -> Result<Void, PasteFailure> {
@@ -114,17 +135,23 @@ struct PasteTarget {
             return .failure(.focusChanged)
         }
         switch Self.capture() {
-        case .success(let current) where current.pid == pid && CFEqual(current.field, field):
-            return .success(())
-        case .failure(.permission(let app)): return .failure(.permission(app))
-        default: return .failure(.focusChanged)
+        case .success(let current):
+            let sameField: Bool
+            switch (current.field, field) {
+            case (let first?, let second?): sameField = CFEqual(first, second)
+            case (nil, nil): sameField = true
+            default: sameField = false
+            }
+            return current.pid == pid && current.keyboardWindow == keyboardWindow && sameField
+                ? .success(()) : .failure(.focusChanged)
+        case .failure(let error): return .failure(error)
         }
     }
 
     /// Prefer replacing the current selection through Accessibility, with no clipboard traffic.
     func paste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
         stillFocused().flatMap {
-            if isWritable(kAXSelectedTextAttribute) {
+            if keyboardWindow == nil, let field, Self.isWritable(field, kAXSelectedTextAttribute) {
                 let result = AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
                 if result == .success { return .success(.inserted) }
                 // A timeout can leave the edit's outcome unknown. Avoid a second insertion.
@@ -136,12 +163,31 @@ struct PasteTarget {
         }
     }
 
+    var waitingForKeyboardModifiers: Bool {
+        guard keyboardWindow != nil else { return false }
+        let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        let pressed = CGEventSource.flagsState(.combinedSessionState)
+            .union(CGEventSource.flagsState(.hidSystemState))
+        return !pressed.intersection(modifiers).isEmpty
+    }
+
     private func sendPaste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
-        guard CGPreflightPostEventAccess() else { return .failure(.permission("the target app")) }
+        guard !waitingForKeyboardModifiers else { return .failure(.modifiersHeld) }
+        // On granular-access macOS releases, capture() checks the actual destination.
+        // The global keyboard preflight can be false with a valid per-app grant.
+        if Self.targetOption == nil && !CGPreflightPostEventAccess() {
+            return .failure(.permission("the target app"))
+        }
         guard let source = CGEventSource(stateID: .combinedSessionState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
         else { return .failure(.insertionFailed) }
+
+        let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true)
+        let commandUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: false)
+        if keyboardWindow != nil && (commandDown == nil || commandUp == nil) {
+            return .failure(.insertionFailed)
+        }
 
         let board = NSPasteboard.general
         let before = board.changeCount
@@ -156,7 +202,7 @@ struct PasteTarget {
         }
         guard board.changeCount == before else { return .failure(.clipboardUnavailable) }
         if case .failure(let error) = stillFocused() { return .failure(error) }
-        board.clearContents()
+        board.prepareForNewContents(with: .currentHostOnly)
         guard board.setString(text, forType: .string) else {
             if !saved.isEmpty { board.writeObjects(saved) }
             return .failure(.clipboardUnavailable)
@@ -174,8 +220,20 @@ struct PasteTarget {
         }
         down.flags = .maskCommand
         up.flags = .maskCommand
-        down.postToPid(pid)
-        up.postToPid(pid)
+        if let commandDown, let commandUp, keyboardWindow != nil {
+            guard !waitingForKeyboardModifiers else {
+                restore()
+                return .failure(.modifiersHeld)
+            }
+            commandDown.flags = .maskCommand
+            commandUp.flags = []
+            for event in [commandDown, down, up, commandUp] {
+                event.post(tap: .cgSessionEventTap)
+            }
+        } else {
+            down.postToPid(pid)
+            up.postToPid(pid)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             restore()
             completion()
