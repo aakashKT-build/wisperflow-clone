@@ -18,7 +18,7 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-Open `Murmur-0.2.0-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts quietly in the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
+Open `Murmur-0.2.1-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts quietly in the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
 
 Preview builds are signed ad hoc, so macOS can treat each update as a new app. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
@@ -30,7 +30,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/Murmur-0.2.0-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/Murmur-0.2.1-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/Murmur/Murmur.app"

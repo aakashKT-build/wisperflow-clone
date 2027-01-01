@@ -438,10 +438,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
                 }
             }
             switch delivery {
-            case .success(.inserted):
-                setStatus("Transcript inserted.")
-                flash("Inserted", icon: "checkmark")
-            case .success(.sent):
+            case .success:
                 state = .finishing
                 setStatus("Paste sent. Copy Last Transcript is available.")
                 flash("Paste sent", icon: "checkmark")

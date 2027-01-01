@@ -19,7 +19,7 @@ enum PasteFailure: LocalizedError {
         case .focusChanged: return "The original text field lost focus."
         case .clipboardUnavailable: return "Murmur could not use the clipboard safely."
         case .modifiersHeld: return "Release the shortcut keys before pasting."
-        case .insertionFailed: return "The target app could not confirm insertion."
+        case .insertionFailed: return "macOS could not send the paste."
         }
     }
 
@@ -35,10 +35,6 @@ enum PasteFailure: LocalizedError {
         case .insertionFailed: return "Paste failed"
         }
     }
-}
-
-enum PasteDelivery {
-    case inserted, sent
 }
 
 /// The paste destination captured when the shortcut goes down. Web-based editors often hide their text field,
@@ -181,21 +177,6 @@ struct PasteTarget {
         return false
     }
 
-    /// Prefer replacing the current selection through Accessibility, with no clipboard traffic.
-    func paste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
-        stillFocused().flatMap {
-            if keyboardWindow == nil, let field, Self.isWritable(field, kAXSelectedTextAttribute) {
-                let result = AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
-                if result == .success { return .success(.inserted) }
-                // A timeout can leave the edit's outcome unknown. Avoid a second insertion.
-                guard [.attributeUnsupported, .notImplemented].contains(result) else {
-                    return .failure(.insertionFailed)
-                }
-            }
-            return sendPaste(text, completion: completion)
-        }
-    }
-
     var waitingForKeyboardModifiers: Bool {
         let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
         let pressed = CGEventSource.flagsState(.combinedSessionState)
@@ -203,7 +184,8 @@ struct PasteTarget {
         return !pressed.intersection(modifiers).isEmpty
     }
 
-    private func sendPaste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
+    /// Always Command-V. Slack reports success for an Accessibility insertion and then drops the text.
+    func paste(_ text: String, completion: @escaping () -> Void) -> Result<Void, PasteFailure> {
         guard !waitingForKeyboardModifiers else { return .failure(.modifiersHeld) }
         // On granular-access macOS releases, capture() checks the actual destination.
         // The global keyboard preflight can be false with a valid per-app grant.
@@ -261,7 +243,7 @@ struct PasteTarget {
             restore()
             completion()
         }
-        return .success(.sent)
+        return .success(())
     }
 }
 
