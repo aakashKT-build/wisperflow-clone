@@ -1,4 +1,4 @@
-# Murmur product requirements
+# Gossip product requirements
 
 **Status** Installable preview · **Milestone** v0.1 personal MVP
 

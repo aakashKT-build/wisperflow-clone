@@ -3,7 +3,7 @@ import AppKit
 /// The main window for the menu-bar app. First-run steps live in SetupWindow.
 final class WelcomeWindow {
     private let window: NSWindow
-    private let status = NSTextField(wrappingLabelWithString: "Starting Murmur…")
+    private let status = NSTextField(wrappingLabelWithString: "Starting Gossip…")
     private let record = NSButton(title: "Start Recording", target: nil, action: nil)
     private let transcript = NSButton(title: "View Transcript…", target: nil, action: nil)
     private let microphoneStatus = NSTextField(labelWithString: "Checking microphone access…")
@@ -21,7 +21,7 @@ final class WelcomeWindow {
         content.translatesAutoresizingMaskIntoConstraints = false
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 505),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Murmur"
+        window.title = "Gossip"
         window.isReleasedWhenClosed = false
         window.contentView = content
 
@@ -29,7 +29,7 @@ final class WelcomeWindow {
         symbol.image = NSApp.applicationIconImage
         symbol.widthAnchor.constraint(equalToConstant: 52).isActive = true
         symbol.heightAnchor.constraint(equalToConstant: 52).isActive = true
-        let title = NSTextField(labelWithString: "Murmur")
+        let title = NSTextField(labelWithString: "Gossip")
         title.font = .systemFont(ofSize: 29, weight: .semibold)
         let heading = NSStackView(views: [symbol, title])
         heading.spacing = 11

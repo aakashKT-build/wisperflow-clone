@@ -2,17 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# != 1 ]]; then
-    echo "Usage: bash scripts/check-macos-app.sh /path/to/Murmur.app" >&2
+    echo "Usage: bash scripts/check-macos-app.sh /path/to/Gossip.app" >&2
     exit 2
 fi
 app="$1"
 codesign --verify --strict "$app"
-file "$app/Contents/MacOS/Murmur" | grep -q 'arm64'
+file "$app/Contents/MacOS/Gossip" | grep -q 'arm64'
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/localflow-app-fixture.XXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
 say -v Samantha -r 145 -o "$scratch/english.aiff" "The quick brown fox jumps over the lazy dog."
 afconvert -f WAVE -d LEI16@16000 -c 1 "$scratch/english.aiff" "$scratch/english.wav"
-python3 - "$app/Contents/MacOS/Murmur" "$scratch" <<'PY'
+python3 - "$app/Contents/MacOS/Gossip" "$scratch" <<'PY'
 import pathlib
 import re
 import subprocess

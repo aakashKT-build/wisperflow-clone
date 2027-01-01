@@ -17,7 +17,7 @@ enum PasteFailure: LocalizedError {
         case .unsupportedField: return "This field does not support automatic paste."
         case .secureInput: return "Automatic paste is paused while secure input is active."
         case .focusChanged: return "The original text field lost focus."
-        case .clipboardUnavailable: return "Murmur could not use the clipboard safely."
+        case .clipboardUnavailable: return "Gossip could not use the clipboard safely."
         case .modifiersHeld: return "Release the shortcut keys before pasting."
         case .insertionFailed: return "macOS could not send the paste."
         }
@@ -68,7 +68,7 @@ struct PasteTarget {
             ? "Device Control and Data Access" : "Accessibility"
     }
 
-    /// Asking also adds Murmur to the settings list. TextEdit is the sample app where macOS needs one.
+    /// Asking also adds Gossip to the settings list. TextEdit is the sample app where macOS needs one.
     static func requestPermission() {
         _ = isTrusted(in: "com.apple.TextEdit", prompt: true)
     }

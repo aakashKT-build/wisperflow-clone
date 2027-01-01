@@ -3,7 +3,7 @@ import AVFoundation
 import ApplicationServices
 import Carbon
 
-struct MurmurError: LocalizedError {
+struct GossipError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
@@ -17,7 +17,7 @@ final class Recognition {
         guard handle == 0 else { return }
         guard let speech = Bundle.main.url(forResource: "en-ru-uk", withExtension: "tzf"),
               let vad = Bundle.main.url(forResource: "silero_vad", withExtension: "onnx")
-        else { throw MurmurError("The Murmur app is missing its speech model.") }
+        else { throw GossipError("The Gossip app is missing its speech model.") }
 
         var output = [UInt8](repeating: 0, count: 2048)
         _ = blood_thread_enter()
@@ -30,12 +30,12 @@ final class Recognition {
             }
         }
         try checkTrap()
-        guard handle != 0 else { throw MurmurError(message(output)) }
+        guard handle != 0 else { throw GossipError(message(output)) }
     }
 
     func transcribe(_ samples: [Float]) throws -> String {
         guard !samples.isEmpty else { return "" }
-        guard handle != 0 else { throw MurmurError("The speech model has not loaded.") }
+        guard handle != 0 else { throw GossipError("The speech model has not loaded.") }
         _ = blood_thread_enter()
         defer { blood_thread_leave() }
         let initialCapacity = 8192 + samples.count / 16
@@ -48,14 +48,14 @@ final class Recognition {
                 }
             }
             try checkTrap()
-            if size < 0 { throw MurmurError(message(output)) }
+            if size < 0 { throw GossipError(message(output)) }
             return Int(size)
         }
         var size = try run(&output)
         if size >= output.count {
             output = [UInt8](repeating: 0, count: size + 1)
             size = try run(&output)
-            guard size < output.count else { throw MurmurError("The transcript changed during decoding.") }
+            guard size < output.count else { throw GossipError("The transcript changed during decoding.") }
         }
         return String(decoding: output.prefix(size), as: UTF8.self)
     }
@@ -71,7 +71,7 @@ final class Recognition {
     private func checkTrap() throws {
         if blood_last_trap_code() != 0 {
             let detail = blood_last_trap_msg().map { String(cString: $0) } ?? "The inference runtime stopped."
-            throw MurmurError(detail)
+            throw GossipError(detail)
         }
     }
 
@@ -94,7 +94,7 @@ private struct Shortcut {
     static let fn = 3
 }
 
-final class MurmurApp: NSObject, NSApplicationDelegate {
+final class GossipApp: NSObject, NSApplicationDelegate {
     private enum State { case loading, idle, recording, processing, finishing, unavailable }
     private var state = State.loading
     private let recognition = Recognition()
@@ -172,7 +172,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
     private func setupMainMenu() {
         let main = NSMenu()
         for (title, items) in [
-            ("Murmur", [("Quit Murmur", #selector(NSApplication.terminate(_:)), "q")]),
+            ("Gossip", [("Quit Gossip", #selector(NSApplication.terminate(_:)), "q")]),
             ("Edit", [("Copy", #selector(NSText.copy(_:)), "c"), ("Select All", #selector(NSText.selectAll(_:)), "a")]),
             ("Window", [("Close", #selector(NSWindow.performClose(_:)), "w")])
         ] {
@@ -207,14 +207,14 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
 
     private func setupMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
-        statusItem.button?.toolTip = "Murmur"
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Gossip")
+        statusItem.button?.toolTip = "Gossip"
         let menu = NSMenu()
         menu.autoenablesItems = false
-        statusLabel = NSMenuItem(title: "Murmur", action: nil, keyEquivalent: "")
+        statusLabel = NSMenuItem(title: "Gossip", action: nil, keyEquivalent: "")
         menu.addItem(statusLabel)
 
-        let open = NSMenuItem(title: "Open Murmur…", action: #selector(showWelcome), keyEquivalent: "")
+        let open = NSMenuItem(title: "Open Gossip…", action: #selector(showWelcome), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
 
@@ -249,7 +249,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         microphone.target = self
         menu.addItem(microphone)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Gossip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApplication.shared
         menu.addItem(quit)
         statusItem.menu = menu
@@ -262,7 +262,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         ]
         let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
-            let app = Unmanaged<MurmurApp>.fromOpaque(userData).takeUnretainedValue()
+            let app = Unmanaged<GossipApp>.fromOpaque(userData).takeUnretainedValue()
             var identifier = EventHotKeyID()
             let status = GetEventParameter(event, OSType(kEventParamDirectObject), OSType(typeEventHotKeyID),
                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &identifier)
@@ -383,7 +383,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
             return
         }
         let recorder = Recorder()
-        // In Murmur's own windows the transcript is shown there instead of pasted.
+        // In Gossip's own windows the transcript is shown there instead of pasted.
         let target = fromShortcut && !NSApp.isActive ? PasteTarget.capture() : nil
         do {
             try recorder.start()
@@ -414,7 +414,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         meterTimer?.invalidate()
         let destination = target
         target = nil
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Gossip")
         do {
             let samples = try recorder.finish()
             state = .processing
@@ -487,7 +487,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         target = nil
         meterTimer?.invalidate()
         state = .idle
-        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Murmur")
+        statusItem.button?.image = NSImage(systemSymbolName: "mic", accessibilityDescription: "Gossip")
         setStatus(message)
         indicator.hide()
     }
@@ -628,7 +628,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
     try recognition.load()
     for path in paths {
         let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-        guard bytes.count % 2 == 0 else { throw MurmurError("Expected raw signed little-endian 16-bit audio.") }
+        guard bytes.count % 2 == 0 else { throw GossipError("Expected raw signed little-endian 16-bit audio.") }
         let samples = bytes.withUnsafeBytes { buffer -> [Float] in
             stride(from: 0, to: buffer.count, by: 2).map { index in
                 let value = UInt16(buffer[index]) | UInt16(buffer[index + 1]) << 8
@@ -640,7 +640,7 @@ private func transcribeFixtures(_ paths: [String]) throws {
 }
 
 @main
-enum MurmurMain {
+enum GossipMain {
     static func main() {
         if CommandLine.arguments.dropFirst().first == "--transcribe-pcm" {
             do { try transcribeFixtures(Array(CommandLine.arguments.dropFirst(2))) }
@@ -652,7 +652,7 @@ enum MurmurMain {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
-        let delegate = MurmurApp()
+        let delegate = GossipApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
