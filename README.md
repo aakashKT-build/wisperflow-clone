@@ -46,6 +46,12 @@ After setup, Murmur starts without a window and stays in the Dock and the menu b
 
 macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
+## How it works
+
+<img src="design/system.svg" width="820" alt="System design: the Swift app records speech, the Blood core runs TinyASR, and the app formats the text and pastes it into the destination app">
+
+Swift runs the Mac app: the shortcut, microphone, indicator, formatting and paste. Blood loads the speech model and turns the recording into text through TinyASR. Recognition runs offline on your Mac. Edit the [diagram source](design/system.excalidraw) in Excalidraw, and update `design/system.svg` with it.
+
 ## Build and deploy a preview
 
 After development setup, run:

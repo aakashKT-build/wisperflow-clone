@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 10 1030 645" width="1030" height="645" role="img" aria-label="Murmur system design" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<rect x="10" y="10" width="1030" height="645" rx="12" fill="#fff"/>
+<text x="40" y="62.2" font-size="36" fill="#1e293b" font-weight="600">Murmur system design</text>
+<text x="42" y="98.0" font-size="19" fill="#475569" font-weight="600">How speech becomes text in version 0.2.3, all on this Mac</text>
+<rect x="726" y="115" width="250" height="100" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+<text x="742" y="148.9" font-size="21" fill="#1e293b" font-weight="600">Installable app bundle</text>
+<text x="742" y="178.2" font-size="17" fill="#1e293b">Bundled English model</text>
+<text x="742" y="199.4" font-size="17" fill="#1e293b">and VAD assets</text>
+<rect x="30" y="247" width="990" height="386" rx="10" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="8 7"/>
+<text x="49" y="280.9" font-size="21" fill="#1e293b" font-weight="600">Offline runtime</text>
+<rect x="50" y="325" width="172" height="105" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="66" y="358.9" font-size="21" fill="#1e293b" font-weight="600">User input</text>
+<text x="66" y="388.1" font-size="17" fill="#1e293b">Hold to record</text>
+<text x="66" y="409.4" font-size="17" fill="#1e293b">Release to finish</text>
+<rect x="275" y="325" width="206" height="125" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="291" y="358.9" font-size="21" fill="#1e293b" font-weight="600">Swift macOS app</text>
+<text x="291" y="388.1" font-size="17" fill="#1e293b">Fn key, mic, indicator</text>
+<text x="291" y="409.4" font-size="17" fill="#1e293b">Lists, quotes, paste</text>
+<rect x="537" y="325" width="154" height="125" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="553" y="358.9" font-size="21" fill="#1e293b" font-weight="600">Blood core</text>
+<text x="553" y="388.1" font-size="17" fill="#1e293b">Runs the model</text>
+<text x="553" y="409.4" font-size="17" fill="#1e293b">Returns the text</text>
+<rect x="756" y="325" width="220" height="125" rx="10" fill="#faf5ff" stroke="#7e22ce" stroke-width="2"/>
+<text x="772" y="358.9" font-size="21" fill="#1e293b" font-weight="600">TinyASR</text>
+<text x="772" y="388.1" font-size="17" fill="#1e293b">Recorded-audio C API</text>
+<text x="772" y="409.4" font-size="17" fill="#1e293b">English model + VAD</text>
+<rect x="275" y="515" width="206" height="93" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="291" y="549.0" font-size="21" fill="#1e293b" font-weight="600">Destination app</text>
+<text x="291" y="578.1" font-size="17" fill="#1e293b">Any app you permit</text>
+<rect x="537" y="515" width="230" height="93" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+<text x="553" y="549.0" font-size="21" fill="#1e293b" font-weight="600">Local recovery</text>
+<text x="553" y="578.1" font-size="17" fill="#1e293b">View or copy last text</text>
+<polyline points="222,370 275,370" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="266.2,365.2 275,370 266.2,374.8" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="481,380 537,380" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="528.2,375.2 537,380 528.2,384.8" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="489.8,384.8 481,380 489.8,375.2" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="706" y="364.2" font-size="15" fill="#1e293b">C ABI</text>
+<polyline points="691,380 756,380" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="747.2,375.2 756,380 747.2,384.8" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="699.8,384.8 691,380 699.8,375.2" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="865,215 865,325" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="869.8,316.2 865,325 860.2,316.2" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="376,450 376,515" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="380.8,506.2 376,515 371.2,506.2" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="388" y="485.2" font-size="16" fill="#1e293b">⌘V</text>
+<polyline points="455,450 575,515" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+<polyline points="569.6,506.6 575,515 565.0,515.0" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
