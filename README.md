@@ -18,7 +18,7 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-Open `LocalFlow-0.1.4-arm64.dmg`, drag **LocalFlow** into **Applications**, and open it. The setup window walks you through microphone access, a test recording, and automatic paste. Choose **Setup Guide** in the window or the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
+Open `LocalFlow-0.1.5-arm64.dmg`, drag **LocalFlow** into **Applications**, and open it. The setup window walks you through microphone access, a test recording, and automatic paste. Choose **Setup Guide** in the window or the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
 
 ## Build and deploy a preview
 
@@ -28,7 +28,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.4-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.5-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/LocalFlow/LocalFlow.app"

@@ -8,7 +8,7 @@ Automatic insertion into verified editable fields on macOS. LocalFlow checks per
 
 ## Behavior
 
-Remember the frontmost process and focused field at recording start. After transcription, check that the same editable, non-secure field is still focused before preparing the paste. Recheck immediately before dispatch. If the app or field changed, focus cannot be verified, or required permission is missing, skip the paste and offer local preview and explicit copy. Keep one recovery result in memory until the next session or exit.
+Remember the frontmost process and focused field at recording start. For rich-text editors, the focused accessibility element may be a child of the editable control. Resolve the enclosing editor when it explicitly supports editing, and use that editor’s identity for revalidation. After transcription, check that the same editable, non-secure field is still focused before preparing the paste. Recheck immediately before dispatch. If the app or field changed, focus cannot be verified, or required permission is missing, skip the paste and offer local preview and explicit copy. Keep one recovery result in memory until the next session or exit.
 
 Use the field’s accessibility selection when writable to insert directly at the cursor or replace selected text. If the target explicitly lacks that operation, use clipboard-assisted paste. If the direct operation has an uncertain outcome, offer copy without retrying.
 

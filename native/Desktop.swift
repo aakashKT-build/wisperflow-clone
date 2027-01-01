@@ -59,20 +59,48 @@ struct PasteTarget {
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
             return .failure(.unsupportedField)
         }
-        let field = focused as! AXUIElement
-        var role: CFTypeRef?
-        var subrole: CFTypeRef?
-        let subroleResult = AXUIElementCopyAttributeValue(field, kAXSubroleAttribute as CFString, &subrole)
-        guard [.success, .noValue, .attributeUnsupported].contains(subroleResult),
-              subrole as? String != "AXSecureTextField",
-              AXUIElementCopyAttributeValue(field, kAXRoleAttribute as CFString, &role) == .success,
-              let name = role as? String, [kAXTextFieldRole, kAXTextAreaRole].contains(name)
-        else { return .failure(.unsupportedField) }
-        let target = PasteTarget(pid: app.processIdentifier, field: field)
-        guard target.isWritable(kAXSelectedTextAttribute) || target.isWritable(kAXValueAttribute) else {
-            return .failure(.unsupportedField)
+        var field = focused as! AXUIElement
+        // Rich editors can expose a text leaf as focused and the editor as its parent.
+        for _ in 0..<5 {
+            var role: CFTypeRef?
+            var subrole: CFTypeRef?
+            let subroleResult = AXUIElementCopyAttributeValue(field, kAXSubroleAttribute as CFString, &subrole)
+            guard [.success, .noValue, .attributeUnsupported].contains(subroleResult),
+                  subrole as? String != "AXSecureTextField",
+                  AXUIElementCopyAttributeValue(field, kAXRoleAttribute as CFString, &role) == .success,
+                  let name = role as? String else { return .failure(.unsupportedField) }
+            let target = PasteTarget(pid: app.processIdentifier, field: field)
+            if target.isEditor(role: name) { return .success(target) }
+            // An explicit text control that is disabled or read-only cannot borrow editability
+            // from a container.
+            if [kAXTextFieldRole, kAXTextAreaRole].contains(name) { break }
+
+            var parent: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(field, kAXParentAttribute as CFString, &parent) == .success,
+                  let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+            field = parent as! AXUIElement
         }
-        return .success(target)
+        return .failure(.unsupportedField)
+    }
+
+    private func isEditor(role: String) -> Bool {
+        var enabled: CFTypeRef?
+        if AXUIElementCopyAttributeValue(field, kAXEnabledAttribute as CFString, &enabled) == .success,
+           enabled as? Bool == false { return false }
+
+        var editable: CFTypeRef?
+        let editableResult = AXUIElementCopyAttributeValue(field, "AXEditable" as CFString, &editable)
+        if editableResult == .success, let editable = editable as? Bool { return editable }
+
+        if isWritable(kAXSelectedTextAttribute) { return true }
+        guard [kAXTextFieldRole, kAXTextAreaRole].contains(role) else { return false }
+        if isWritable(kAXValueAttribute) { return true }
+
+        // Some WebKit and Chromium editors accept keyboard paste at the caret but
+        // expose neither AXValue nor AXSelectedText as writable.
+        var selectedRange: CFTypeRef?
+        return AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &selectedRange) == .success &&
+            selectedRange != nil
     }
 
     private func isWritable(_ attribute: String) -> Bool {
