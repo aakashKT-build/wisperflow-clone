@@ -249,11 +249,11 @@ struct PasteTarget {
 
 /// Colors from design/logo.svg, shared by everything drawn in the recording indicator.
 private enum Palette {
-    static let top = NSColor(srgbRed: 0.227, green: 0.200, blue: 0.282, alpha: 0.98)
-    static let bottom = NSColor(srgbRed: 0.106, green: 0.086, blue: 0.141, alpha: 0.98)
-    static let rim = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 0.35)
-    static let mark = NSColor(srgbRed: 0.95, green: 0.94, blue: 0.97, alpha: 1)
-    static let wave = NSColor(srgbRed: 0.725, green: 0.686, blue: 0.812, alpha: 1)
+    static let top = NSColor(srgbRed: 0.984, green: 0.827, blue: 0.878, alpha: 0.98)
+    static let bottom = NSColor(srgbRed: 0.949, green: 0.655, blue: 0.753, alpha: 0.98)
+    static let rim = NSColor(srgbRed: 0.851, green: 0.471, blue: 0.604, alpha: 0.6)
+    static let mark = NSColor(srgbRed: 0.239, green: 0.063, blue: 0.153, alpha: 1)
+    static let wave = NSColor(srgbRed: 0.353, green: 0.118, blue: 0.227, alpha: 1)
 }
 
 /// A compact non-activating status panel anchored to the screen with the pointer.
