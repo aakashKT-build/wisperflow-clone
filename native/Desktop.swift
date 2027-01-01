@@ -2,19 +2,63 @@ import AppKit
 import ApplicationServices
 import Carbon
 
+enum PasteFailure: LocalizedError {
+    case permission(String)
+    case unsupportedField
+    case focusChanged
+    case clipboardUnavailable
+    case insertionFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .permission(let app): return "Allow automatic paste in \(app), then try again."
+        case .unsupportedField: return "This field does not support automatic paste."
+        case .focusChanged: return "The original text field lost focus."
+        case .clipboardUnavailable: return "LocalFlow could not use the clipboard safely."
+        case .insertionFailed: return "The target app could not confirm insertion."
+        }
+    }
+}
+
+enum PasteDelivery {
+    case inserted, sent
+}
+
 /// A focused editable field captured when the shortcut goes down.
 struct PasteTarget {
-    let pid: pid_t
-    let field: AXUIElement
+    private let pid: pid_t
+    private let field: AXUIElement
 
-    static func current() -> PasteTarget? {
-        guard AXIsProcessTrusted(),
-              let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    // Older SDKs omit the public per-app option. Resolve it only when the runtime provides it.
+    private static let targetOption: String? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2),
+                                 "kAXTrustedCheckOptionTargetBundleIdentifier"),
+              let name = symbol.assumingMemoryBound(to: CFString?.self).pointee else { return nil }
+        return name as String
+    }()
+
+    private static func isTrusted(in bundleIdentifier: String?, prompt: Bool = false) -> Bool {
+        var options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: prompt] as [String: Any]
+        if let targetOption, let bundleIdentifier { options[targetOption] = bundleIdentifier }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    static func requestTextEditPermission() -> Bool {
+        isTrusted(in: "com.apple.TextEdit", prompt: true)
+    }
+
+    static func capture() -> Result<PasteTarget, PasteFailure> {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return .failure(.unsupportedField) }
+        guard isTrusted(in: app.bundleIdentifier) else {
+            return .failure(.permission(app.localizedName ?? "the target app"))
+        }
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.35)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            return .failure(.unsupportedField)
+        }
         let field = focused as! AXUIElement
         var role: CFTypeRef?
         var subrole: CFTypeRef?
@@ -22,63 +66,93 @@ struct PasteTarget {
         guard [.success, .noValue, .attributeUnsupported].contains(subroleResult),
               subrole as? String != "AXSecureTextField",
               AXUIElementCopyAttributeValue(field, kAXRoleAttribute as CFString, &role) == .success,
-              let name = role as? String,
-              [kAXTextFieldRole, kAXTextAreaRole].contains(name) else { return nil }
+              let name = role as? String, [kAXTextFieldRole, kAXTextAreaRole].contains(name)
+        else { return .failure(.unsupportedField) }
+        let target = PasteTarget(pid: app.processIdentifier, field: field)
+        guard target.isWritable(kAXSelectedTextAttribute) || target.isWritable(kAXValueAttribute) else {
+            return .failure(.unsupportedField)
+        }
+        return .success(target)
+    }
+
+    private func isWritable(_ attribute: String) -> Bool {
         var writable = DarwinBoolean(false)
-        guard AXUIElementIsAttributeSettable(field, kAXValueAttribute as CFString, &writable) == .success,
-              writable.boolValue else { return nil }
-        return PasteTarget(pid: app.processIdentifier, field: field)
+        return AXUIElementIsAttributeSettable(field, attribute as CFString, &writable) == .success &&
+            writable.boolValue
     }
 
-    func isStillFocused() -> Bool {
-        guard let current = Self.current() else { return false }
-        return current.pid == pid && CFEqual(current.field, field)
+    private func stillFocused() -> Result<Void, PasteFailure> {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+            return .failure(.focusChanged)
+        }
+        switch Self.capture() {
+        case .success(let current) where current.pid == pid && CFEqual(current.field, field):
+            return .success(())
+        case .failure(.permission(let app)): return .failure(.permission(app))
+        default: return .failure(.focusChanged)
+        }
     }
 
-    /// Dispatch paste once and restore clipboard items only if their ownership is unchanged.
-    func paste(_ text: String, completion: @escaping () -> Void) -> Bool {
+    /// Prefer replacing the current selection through Accessibility, with no clipboard traffic.
+    func paste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
+        stillFocused().flatMap {
+            if isWritable(kAXSelectedTextAttribute) {
+                let result = AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
+                if result == .success { return .success(.inserted) }
+                // A timeout can leave the edit's outcome unknown. Avoid a second insertion.
+                guard [.attributeUnsupported, .notImplemented].contains(result) else {
+                    return .failure(.insertionFailed)
+                }
+            }
+            return sendPaste(text, completion: completion)
+        }
+    }
+
+    private func sendPaste(_ text: String, completion: @escaping () -> Void) -> Result<PasteDelivery, PasteFailure> {
+        guard CGPreflightPostEventAccess() else { return .failure(.permission("the target app")) }
+        guard let source = CGEventSource(stateID: .combinedSessionState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+        else { return .failure(.insertionFailed) }
+
         let board = NSPasteboard.general
-        guard isStillFocused(), CGPreflightPostEventAccess(),
-              let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-              let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
-        else { return false }
-
         let before = board.changeCount
         var saved: [NSPasteboardItem] = []
         for item in board.pasteboardItems ?? [] {
             let snapshot = NSPasteboardItem()
             for type in item.types {
                 guard let data = item.data(forType: type),
-                      snapshot.setData(data, forType: type) else { return false }
+                      snapshot.setData(data, forType: type) else { return .failure(.clipboardUnavailable) }
             }
             saved.append(snapshot)
         }
-        guard board.changeCount == before, isStillFocused() else { return false }
+        guard board.changeCount == before else { return .failure(.clipboardUnavailable) }
+        if case .failure(let error) = stillFocused() { return .failure(error) }
         board.clearContents()
         guard board.setString(text, forType: .string) else {
             if !saved.isEmpty { board.writeObjects(saved) }
-            return false
+            return .failure(.clipboardUnavailable)
         }
         let owned = board.changeCount
-        guard isStillFocused() else {
+        let restore = {
             if board.changeCount == owned {
                 board.clearContents()
                 if !saved.isEmpty { board.writeObjects(saved) }
             }
-            return false
+        }
+        if case .failure(let error) = stillFocused() {
+            restore()
+            return .failure(error)
         }
         down.flags = .maskCommand
         up.flags = .maskCommand
         down.postToPid(pid)
         up.postToPid(pid)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
-            if board.changeCount == owned {
-                board.clearContents()
-                if !saved.isEmpty { board.writeObjects(saved) }
-            }
+            restore()
             completion()
         }
-        return true
+        return .success(.sent)
     }
 }
 

@@ -4,11 +4,13 @@
 
 ## Status and scope
 
-Proposed clipboard-assisted paste into verified editable fields on macOS. Validate field identity, synthetic paste, and restoration timing during the host spike. [Apple pasteboard change count](https://developer.apple.com/documentation/appkit/nspasteboard/changecount)
+Automatic insertion into verified editable fields on macOS. LocalFlow checks permission for the destination app when macOS supports per-app access. Validate field identity, synthetic paste, and restoration timing during the host spike. [Apple pasteboard change count](https://developer.apple.com/documentation/appkit/nspasteboard/changecount)
 
 ## Behavior
 
 Remember the frontmost process and focused field at recording start. After transcription, check that the same editable, non-secure field is still focused before preparing the paste. Recheck immediately before dispatch. If the app or field changed, focus cannot be verified, or required permission is missing, skip the paste and offer local preview and explicit copy. Keep one recovery result in memory until the next session or exit.
+
+Use the field’s accessibility selection when writable to insert directly at the cursor or replace selected text. If the target explicitly lacks that operation, use clipboard-assisted paste. If the direct operation has an uncertain outcome, offer copy without retrying.
 
 Snapshot the clipboard's readable items and types before replacing them. If a snapshot cannot be safely captured, use explicit copy recovery. For targets whose paste timing has been validated, restore the snapshot only after the destination has had time to read the pasteboard and only while the app still owns the pasteboard change count. Preserve any newer clipboard writes. Report when paste was dispatched and leave confirmation of insertion to the target app. If dispatch fails, restore the clipboard when it is safe and offer recovery. Avoid automatic retries because delivery after dispatch can be ambiguous.
 
@@ -21,4 +23,4 @@ Snapshot the clipboard's readable items and types before replacing them. If a sn
 
 ## Verification
 
-The preview implements focused-field checks, pasteboard restoration when ownership is unchanged, and explicit preview and copy. Desktop verification is pending. Manually verify both apps, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.
+The preview implements per-app permission checks, focused-field checks, direct insertion where supported, clipboard restoration on the keyboard-paste path, and explicit preview and copy. Desktop verification is pending. Manually verify both apps, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.

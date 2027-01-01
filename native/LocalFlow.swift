@@ -102,7 +102,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                                               transcriptAction: #selector(previewTranscript),
                                               guideAction: #selector(openSetupGuide))
     private var recorder: Recorder?
-    private var target: PasteTarget?
+    private var target: Result<PasteTarget, PasteFailure>?
     private var recovery: String?
     private var copyItem: NSMenuItem!
     private var previewItem: NSMenuItem!
@@ -308,7 +308,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             return
         }
         let recorder = Recorder()
-        let target = fromShortcut ? PasteTarget.current() : nil
+        let target = fromShortcut ? PasteTarget.capture() : nil
         do {
             try recorder.start()
             self.recorder = recorder
@@ -355,23 +355,33 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func receive(_ result: Result<String, Error>, destination: PasteTarget?) {
+    private func receive(_ result: Result<String, Error>, destination: Result<PasteTarget, PasteFailure>?) {
         state = .idle
         switch result {
         case .success(let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
             recovery = text
             copyItem.isEnabled = true
             previewItem.isEnabled = true
-            if destination?.paste(text, completion: { [weak self] in
-                guard let self else { return }
-                self.state = .idle
-                self.updateWelcome()
-            }) == true {
+            let delivery = destination?.flatMap { target in
+                target.paste(text) { [weak self] in
+                    guard let self else { return }
+                    self.state = .idle
+                    self.updateWelcome()
+                }
+            }
+            switch delivery {
+            case .success(.inserted):
+                setStatus("Transcript inserted.")
+                flash("Inserted", icon: "checkmark")
+            case .success(.sent):
                 state = .finishing
                 setStatus("Paste sent. Copy Last Transcript is available.")
                 flash("Paste sent", icon: "checkmark")
-            } else {
-                setStatus("Transcript ready. Choose Copy Last Transcript.")
+            case .failure(let error):
+                setStatus("\(error.localizedDescription) Use Copy Last Transcript.")
+                flash("Ready to copy", icon: "doc.on.doc")
+            case nil:
+                setStatus("Transcript ready. Choose View Transcript or Copy Last Transcript.")
                 flash("Ready to copy", icon: "doc.on.doc")
             }
         case .success:
@@ -437,11 +447,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func enablePaste() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if AXIsProcessTrustedWithOptions(options) && !CGPreflightPostEventAccess() {
-            _ = CGRequestPostEventAccess()
+        if PasteTarget.requestTextEditPermission() {
+            setStatus("TextEdit can be accessed. Try dictating in a blank document.")
+        } else {
+            setStatus("Allow LocalFlow to access TextEdit in macOS settings, then try a blank document.")
         }
-        setStatus("Automatic paste needs permission and a supported text field.")
     }
 
     @objc private func openSetupGuide() {
