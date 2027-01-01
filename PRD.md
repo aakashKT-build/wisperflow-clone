@@ -1,6 +1,6 @@
 # LocalFlow product requirements
 
-**Status** Draft for review · **Milestone** v0.1 personal MVP
+**Status** Installable preview · **Milestone** v0.1 personal MVP
 
 ## Problem
 
@@ -9,17 +9,18 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 ## Confirmed direction
 
 - Build a personal macOS Apple Silicon dictation tool using TinyASR for recognition and Blood as the application language.
-- Use a global push-to-talk shortcut with no fixed recording duration. Hold it to capture speech and release it to send the captured audio to TinyASR.
+- Use a global push-to-talk shortcut with no fixed recording duration. Hold it to capture speech and release it to send the captured audio to TinyASR. Show a compact on-screen microphone indicator and level meter while recording.
+- Deliver an installable Apple Silicon macOS disk image that bundles the executable and the English model assets.
 - Plan the first runnable version from the shared conversation. This repository starts with the PRD, feature specs, and system design. [Shared discussion](https://chatgpt.com/share/6b37c471-1fc4-83ee-8bee-a42272346e7c)
 
 ## Proposed v0.1 scope
 
 1. Set up the Blood executable and the English TinyASR model and VAD assets locally. After setup, launch and dictate offline.
-2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording, processing, and actionable error states in the terminal during the first milestone release.
+2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording and processing in a floating indicator. Put shortcut and recovery actions in the menu bar.
 3. Paste the final transcript once into the original focused field when the target can still be verified. Provide a local preview and explicit copy action when automatic insertion is unavailable or skipped.
 4. Keep audio and transcript data in memory, with no app-managed history, telemetry, or audio files. The system clipboard and destination app may retain text the user chooses to insert or copy. Make that behavior clear in setup instructions.
 
-The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Make the shortcut overrideable at launch and treat Option+Space as the suggested default, pending a conflict check. Live partials, rewriting, custom vocabulary, other languages, a menu-bar UI, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
+The first target is English dictation into ordinary editable fields, with TextEdit and one everyday editor or browser field as release checks. Offer Option+Space as the first shortcut choice with alternatives in the menu bar. Live partials, rewriting, custom vocabulary, other languages, and launch-at-login are candidates for later versions. v0.1 runs without a server, accounts, or runtime network calls.
 
 ## Feature specs
 
@@ -33,18 +34,16 @@ Use the [feature template](specs/feature-template.md) for future specs. The [edi
 
 ## Technical approach
 
-Blood owns the executable, session state, transcript assembly, and user-facing status. TinyASR remains an upstream Rust dependency exposed through its C API. Step 1 verified direct FFI from Blood 0.0.26 to the pinned arm64 TinyASR static library. The fixture test is under `tests/tinyasr/` and the reproducible setup and results are in the [transcription spec](specs/local-transcription/README.md). [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
+Blood owns the model lifecycle, recording-session inference, and transcript assembly. Swift and AppKit implement the macOS executable, session UI, and platform adapters. TinyASR remains an upstream Rust dependency exposed through its C API. Step 1 verified direct FFI from Blood 0.0.26 to the pinned arm64 TinyASR static library. The fixture test is under `tests/tinyasr/` and the reproducible setup and results are in the [transcription spec](specs/local-transcription/README.md). [Blood FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) · [TinyASR integration guide](https://github.com/dkaraush/tinyasr/blob/main/INTEGRATION.md)
 
-Use a thin macOS bridge where required for microphone capture, global shortcut press and release events, focus inspection, and pasteboard access. Evaluate AVAudioEngine for capture. Verify that a registered shortcut can deliver both events while another app is focused. Verify which process or bundle needs permission before settling on a terminal executable or a minimal app bundle. [AVAudioEngine](https://developer.apple.com/documentation/avfaudio/avaudioengine) · [Microphone usage description](https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription)
-
-Proposed layout for implementation:
+The desktop adapter uses AVAudioEngine for microphone input, registered macOS hotkeys for press and release, and AppKit for the menu and recording indicator. Automatic paste checks the original editable field again before dispatch. Preview and copy are available from the menu. The [README](README.md) documents installation, permissions, and packaging.
 
 | Path | Responsibility |
 | --- | --- |
-| `package.blood`, `src/` | Build manifest, CLI, Blood session controller, transcription and desktop interfaces |
-| `native/` | Any C ABI shim and macOS adapters verified by the spikes |
-| `scripts/` | Reproducible developer setup for pinned native and model dependencies |
-| `tests/` | Blood tests, adapter contract checks, and a consented or synthetic speech fixture |
+| `src/` | Blood inference and exports for the desktop executable |
+| `native/` | Swift app, microphone adapter, hotkey, indicator, and paste handling |
+| `scripts/` | Pinned setup, disk image build, and verification |
+| `tests/` | Offline recognition and loader fixtures |
 | `specs/`, `design/` | Feature contracts and editable system diagram |
 
 ## Implementation plan
@@ -54,7 +53,7 @@ Proposed layout for implementation:
 | 1. Prove Blood and TinyASR | **Verified**. Pinned the toolchain, source, and model assets. | An arm64 Blood executable transcribed a known PCM fixture twice with network access denied and ignored silence between the recordings. |
 | 2. Prove macOS integration | Isolated capture, shortcut, focus, and paste checks on the target Mac | Confirm permission owner and setup, capture real microphone audio, verify shortcut press and release in both target apps, and test shortcut conflicts, focus changes, and clipboard behavior. |
 | 3. Wire the dictation loop | Integrate controller, capture, TinyASR, and insertion with status and recovery | Dictate into both apps without changing windows. Silence, permission denial, and target changes produce the expected outcomes in the feature specs. |
-| 4. Verify the personal release | Setup and troubleshooting instructions, automated checks, and an offline end-to-end run | Follow setup from a fresh checkout. Run the acceptance checks with networking disabled after setup and record latency and failures. |
+| 4. Verify the personal release | Installable arm64 disk image and offline packaged-app check verified. Desktop acceptance run pending. | Install from the disk image. Verify microphone, indicator, and paste with the user's permissions in TextEdit and a second app. |
 
 The user implements the production native and inference backend unless they delegate it. Codex owns frontend status and controls, documentation, diagrams, automated tests, and verification.
 
@@ -66,6 +65,6 @@ The user implements the production native and inference backend unless they dele
 
 ## Open questions
 
-- What minimum macOS version will we support? Step 1 verified one Apple Silicon host. Keep Blood pinned until another release passes the same fixture checks. [Blood releases](https://github.com/anomalyco/blood/releases)
+- The preview targets macOS 15 or later. Which macOS versions should enter the supported test matrix? Step 1 verified one Apple Silicon host. Keep Blood pinned until another release passes the same fixture checks. [Blood releases](https://github.com/anomalyco/blood/releases)
 - Which everyday app should join TextEdit in the acceptance matrix? Use a browser text area for the initial check if no app is selected.
 - Can both target apps expose stable field identity and consume the paste before clipboard restoration? If either check fails, use the recovery behavior in the [insertion spec](specs/text-insertion/README.md).

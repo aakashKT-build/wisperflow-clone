@@ -21,4 +21,4 @@ Snapshot the clipboard's readable items and types before replacing them. If a sn
 
 ## Verification
 
-Pending implementation. Run adapter contract tests using fake focus, paste, and clipboard services. Manually verify both apps, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.
+The preview implements focused-field checks, pasteboard restoration when ownership is unchanged, and explicit preview and copy. Desktop verification is pending. Manually verify both apps, a field switch within one app, a secure field, clipboard restoration with plain text and a non-text item, and a concurrent clipboard write.

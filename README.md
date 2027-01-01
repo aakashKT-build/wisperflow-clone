@@ -1,6 +1,6 @@
 # LocalFlow
 
-LocalFlow is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The current milestone runs an offline transcription test. The desktop dictation app is in development.
+LocalFlow is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline.
 
 ## Set up a development environment
 
@@ -16,21 +16,36 @@ bash scripts/setup-tinyasr.sh
 
 Setup needs internet access to fetch the pinned TinyASR source and model archives. It verifies the archive digests and builds the arm64 static library. Downloads and build output stay in the Git-ignored `.localflow/` directory.
 
-## Run locally
+## Install and run the desktop preview
 
-From the repository root, run the offline transcription test:
+1. Open `LocalFlow-0.1.0-arm64.dmg` and drag **LocalFlow** into **Applications**. This build targets Apple Silicon and macOS 15 or later.
+2. Open **LocalFlow** from Applications. Look for the microphone in the menu bar. This preview is ad hoc signed. If macOS blocks the first launch, see [Apple's instructions for opening an app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
+3. Put the cursor in a TextEdit document. Hold **Option+Space**. If macOS asks for microphone access, allow it, then hold the shortcut again. The menu shows the active shortcut if Option+Space was already taken.
+4. Speak while the **Recording** indicator is visible. Release to transcribe. For automatic insertion, use **Enable Automatic Paste…** from the menu bar and grant the permissions macOS presents. If automatic insertion is unavailable, choose **Preview Last Transcript…** or **Copy Last Transcript**.
+
+## Build and deploy a preview
+
+After development setup, run:
+
+```sh
+bash scripts/build-macos.sh
+```
+
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.0-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+
+```sh
+bash scripts/check-macos-app.sh "/Volumes/LocalFlow/LocalFlow.app"
+```
+
+The packaged-app check verifies the app's signature and runs speech, silence, and repeat recognition with networking denied. For a desktop test, follow the install steps and check the recording waveform, release-to-transcribe behavior, and preview and paste in TextEdit.
+
+## Run the developer fixture
 
 ```sh
 bash scripts/check-tinyasr.sh
 ```
 
-The script builds `.localflow/tinyasr-smoke`, generates a local speech fixture, and runs recognition with network access denied. Expect `PASS` results for the production model loader, the speech, silence, and repeat sequence, and the fixture's missing-model error. See the [transcription spec](specs/local-transcription/README.md) for the verified toolchain and model versions.
-
-## Deploy a release
-
-A desktop release and installer are pending. To reproduce the current milestone on another Apple Silicon Mac, clone this repository and follow the development setup and local run steps above.
-
-Before the first desktop release, decide whether to ship a terminal executable or an app bundle, document the final build and install commands, and test the install on a clean Mac. Release verification will cover model provisioning, microphone and text-insertion permissions, and offline press-and-hold dictation. See the [PRD](PRD.md#implementation-plan) for the release criteria.
+This builds the transcription and model-loader fixtures and runs them with networking denied. See the [transcription spec](specs/local-transcription/README.md) for the verified toolchain and model versions.
 
 ## Contribute
 
