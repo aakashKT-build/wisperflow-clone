@@ -1,0 +1,19 @@
+namespace localflow.transcription
+
+// Local English speech recognition through the TinyASR recorded-audio C API.
+// See tests/tinyasr/smoke.blood for the C signatures and verified call sequence.
+
+// load_model
+// Take the speech model and VAD file paths and check the library version against
+// the installed model assets. Load one model for the app to reuse. Surface the
+// native diagnostic if loading fails.
+
+// transcribe_recording
+// Take a loaded model and normalized mono 16 kHz float PCM. Return an empty
+// transcript for empty input. For each recording, open an English file session,
+// feed chunks, and drain the output after each push and after finish.
+// Copy each native string before reading the next batch. Join words using the
+// join flag and release the session on both success and error.
+
+// close_model
+// Release the loaded model once all transcription work has finished.
