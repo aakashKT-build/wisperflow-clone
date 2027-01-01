@@ -2,7 +2,7 @@
 
 <h1 align="center">Murmur</h1>
 
-Murmur is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline.
+Murmur is a personal push-to-talk dictation app for Apple Silicon Macs. It uses Blood and Telegram's TinyASR for local speech recognition. The desktop preview bundles its English model and runs offline. See [how it works](SYSTEM_DESIGN.md).
 
 ## Set up a development environment
 
@@ -46,12 +46,6 @@ After setup, Murmur starts without a window and stays in the Dock and the menu b
 
 macOS can treat an update as a new app if it was signed ad hoc or with a different certificate. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
-## How it works
-
-<img src="design/system.svg" width="820" alt="System design: the Swift app records speech, the Blood core runs TinyASR, and the app formats the text and pastes it into the destination app">
-
-Swift runs the Mac app: the shortcut, microphone, indicator, formatting and paste. Blood loads the speech model and turns the recording into text through TinyASR. Recognition runs offline on your Mac. Edit the [diagram source](design/system.excalidraw) in Excalidraw, and update `design/system.svg` with it.
-
 ## Build and deploy a preview
 
 After development setup, run:
@@ -81,7 +75,7 @@ This builds the transcription and model-loader fixtures and runs them with netwo
 ## Contribute
 
 1. Create a branch for a focused change, for example `git switch -c feature/short-description`.
-2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system diagram](design/system.excalidraw) when adding a feature. Update the relevant spec with behavior and acceptance criteria. After changing `design/logo.svg`, run `bash scripts/make-icon.sh` to rebuild the app icon. Update this README when setup, runtime, deployment, or contribution steps change.
+2. Use [the PRD](PRD.md), [feature template](specs/feature-template.md), and [system design](SYSTEM_DESIGN.md) when adding a feature. Update the relevant spec with behavior and acceptance criteria. After changing `design/logo.svg`, run `bash scripts/make-icon.sh` to rebuild the app icon. Update this README when setup, runtime, deployment, or contribution steps change.
 3. Run the checks below from the repository root after setup.
 
    ```sh
