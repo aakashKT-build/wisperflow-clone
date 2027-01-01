@@ -1,6 +1,6 @@
 import AppKit
 
-/// A visible launch and setup window for the menu-bar app.
+/// The main window for the menu-bar app. First-run steps live in SetupWindow.
 final class WelcomeWindow {
     private let window: NSWindow
     private let status = NSTextField(wrappingLabelWithString: "Starting Murmur…")
@@ -9,6 +9,8 @@ final class WelcomeWindow {
     private let microphoneStatus = NSTextField(labelWithString: "Checking microphone access…")
     private let microphone = NSButton(title: "Set Up Microphone…", target: nil, action: nil)
 
+    private let pasteHelp = NSTextField(wrappingLabelWithString: "")
+    private let paste = NSButton(title: "", target: nil, action: nil)
     private let shortcut = NSPopUpButton()
     private let shortcutHelp = NSTextField(wrappingLabelWithString: "")
 
@@ -33,15 +35,14 @@ final class WelcomeWindow {
         heading.spacing = 11
         heading.alignment = .centerY
 
-        let pasteHelp = NSTextField(wrappingLabelWithString:
-            "Then try the shortcut in a blank TextEdit document.")
         pasteHelp.font = .systemFont(ofSize: 14)
         pasteHelp.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 14, weight: .semibold)
 
         microphone.target = target
         microphone.action = microphoneAction
-        let paste = NSButton(title: "Enable Automatic Paste…", target: target, action: pasteAction)
+        paste.target = target
+        paste.action = pasteAction
         record.target = target
         record.action = recordAction
         transcript.target = target
@@ -60,9 +61,9 @@ final class WelcomeWindow {
         shortcutHelp.textColor = .secondaryLabelColor
 
         let shortcutStep = step("Hold to talk", views: [shortcut, shortcutHelp])
-        let microphoneStep = step("1. Allow the microphone", views: [microphoneStatus, microphone])
-        let recordingStep = step("2. Try a recording", views: [recordingActions])
-        let pasteStep = step("3. Paste in another app", views: [pasteHelp, pasteActions])
+        let microphoneStep = step("Microphone", views: [microphoneStatus, microphone])
+        let recordingStep = step("Try a recording", views: [recordingActions])
+        let pasteStep = step("Paste in other apps", views: [pasteHelp, pasteActions])
         let layout = NSStackView(views: [heading, status, shortcutStep, microphoneStep, recordingStep, pasteStep])
         layout.orientation = .vertical
         layout.alignment = .leading
@@ -84,7 +85,9 @@ final class WelcomeWindow {
 
     func update(_ message: String, microphoneAllowed: Bool, canRecord: Bool,
                 recording: Bool, hasTranscript: Bool,
-                shortcut index: Int?, canChangeShortcut: Bool, fnConflict: Bool) {
+                shortcut index: Int?, canChangeShortcut: Bool, fnConflict: Bool, pasteAllowed: Bool) {
+        pasteHelp.stringValue = pasteAllowed ? "Automatic paste is on." : "Automatic paste is off. Use Copy Last Transcript, then ⌘V."
+        paste.title = pasteAllowed ? "Paste Settings…" : "Set Up Automatic Paste…"
         status.stringValue = message
         record.title = recording ? "Stop Recording" : "Start Recording"
         record.isEnabled = canRecord

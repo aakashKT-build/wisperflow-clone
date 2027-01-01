@@ -106,6 +106,16 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
                                               guideAction: #selector(openSetupGuide),
                                               shortcutAction: #selector(pickShortcut(_:)),
                                               shortcuts: Shortcut.all.map(\.title))
+    private lazy var setup = SetupWindow(shortcuts: Shortcut.all.map(\.title), actions: SetupActions(
+        state: { [unowned self] in setupState },
+        allowMicrophone: { [unowned self] in configureMicrophone() },
+        chooseShortcut: { [unowned self] in chooseShortcut($0) },
+        openPasteSettings: { [unowned self] in openPasteSettings() },
+        finish: { [unowned self] in
+            UserDefaults.standard.set(true, forKey: "setupDone")
+            UserDefaults.standard.set(PasteTarget.isAllowed, forKey: "pasteGranted")
+            updateWelcome()
+        }))
     private var recorder: Recorder?
     private var target: Result<PasteTarget, PasteFailure>?
     private var recovery: String?
@@ -140,7 +150,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
                                                name: .AVAudioEngineConfigurationChange, object: nil)
         setStatus("Loading speech model")
-        showWelcome()
+        if needsSetup { showSetup() }
         worker.async {
             let result = Result { try self.recognition.load() }
             DispatchQueue.main.async {
@@ -158,7 +168,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWelcome()
+        if needsSetup { showSetup() } else { showWelcome() }
         return true
     }
 
@@ -188,9 +198,9 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         statusLabel = NSMenuItem(title: "Murmur", action: nil, keyEquivalent: "")
         menu.addItem(statusLabel)
 
-        let setup = NSMenuItem(title: "Open Setup Window…", action: #selector(showWelcome), keyEquivalent: "")
-        setup.target = self
-        menu.addItem(setup)
+        let open = NSMenuItem(title: "Open Murmur…", action: #selector(showWelcome), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
 
         let guide = NSMenuItem(title: "Setup Guide", action: #selector(openSetupGuide), keyEquivalent: "")
         guide.target = self
@@ -216,7 +226,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
         copyItem.target = self
         copyItem.isEnabled = false
         menu.addItem(copyItem)
-        let access = NSMenuItem(title: "Enable Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
+        let access = NSMenuItem(title: "Automatic Paste…", action: #selector(enablePaste), keyEquivalent: "")
         access.target = self
         menu.addItem(access)
         let microphone = NSMenuItem(title: "Microphone Privacy Settings…", action: #selector(openMicrophoneSettings), keyEquivalent: "")
@@ -357,7 +367,8 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
             return
         }
         let recorder = Recorder()
-        let target = fromShortcut ? PasteTarget.capture() : nil
+        // In Murmur's own windows the transcript is shown there instead of pasted.
+        let target = fromShortcut && !NSApp.isActive ? PasteTarget.capture() : nil
         do {
             try recorder.start()
             self.recorder = recorder
@@ -509,11 +520,38 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func enablePaste() {
-        if PasteTarget.requestTextEditPermission() {
-            setStatus("TextEdit can be accessed. Try dictating in a blank document.")
-        } else {
-            setStatus("Allow Murmur to access TextEdit in macOS settings, then try a blank document.")
+        if PasteTarget.isAllowed { openPasteSettings() } else { showSetup() }
+    }
+
+    private func openPasteSettings() {
+        if !PasteTarget.isAllowed { PasteTarget.requestPermission() }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
+    }
+
+    /// True until setup is finished, and again when a permission that was given has gone.
+    private var needsSetup: Bool {
+        let defaults = UserDefaults.standard
+        return !defaults.bool(forKey: "setupDone") ||
+            AVCaptureDevice.authorizationStatus(for: .audio) != .authorized ||
+            (defaults.bool(forKey: "pasteGranted") && !PasteTarget.isAllowed)
+    }
+
+    private var setupState: SetupState {
+        let microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().path
+        return SetupState(installed: ["/Applications", NSHomeDirectory() + "/Applications"].contains(folder),
+                          microphoneAllowed: microphone == .authorized,
+                          microphoneDenied: microphone == .denied || microphone == .restricted,
+                          pasteAllowed: PasteTarget.isAllowed, pastePerApp: PasteTarget.isPerApp,
+                          pastePage: PasteTarget.settingsPage, status: statusLabel.title, transcript: recovery,
+                          shortcut: shortcutIndex, canChangeShortcut: state == .idle || state == .loading,
+                          fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction)
+    }
+
+    private func showSetup() {
+        setup.show(finishedBefore: UserDefaults.standard.bool(forKey: "setupDone"))
     }
 
     @objc private func openSetupGuide() {
@@ -559,7 +597,8 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
                        canRecord: state == .idle || state == .recording,
                        recording: state == .recording, hasTranscript: recovery != nil,
                        shortcut: shortcutIndex, canChangeShortcut: state == .idle || state == .loading,
-                       fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction)
+                       fnConflict: shortcutIndex == Shortcut.fn && fnHasSystemAction,
+                       pasteAllowed: PasteTarget.isAllowed)
     }
 
     private func flash(_ text: String, icon: String, duration: TimeInterval = 1.45) {

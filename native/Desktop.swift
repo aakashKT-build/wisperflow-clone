@@ -62,8 +62,19 @@ struct PasteTarget {
         return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
-    static func requestTextEditPermission() -> Bool {
-        isTrusted(in: "com.apple.TextEdit", prompt: true)
+    static var isPerApp: Bool { targetOption != nil }
+    /// With per-app access, this is true once any app is allowed.
+    static var isAllowed: Bool { AXIsProcessTrusted() }
+
+    static var settingsPage: String {
+        if isPerApp { return "System & App Protection Override" }
+        return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+            ? "Device Control and Data Access" : "Accessibility"
+    }
+
+    /// Asking also adds Murmur to the settings list. TextEdit is the sample app where macOS needs one.
+    static func requestPermission() {
+        _ = isTrusted(in: "com.apple.TextEdit", prompt: true)
     }
 
     static func capture() -> Result<PasteTarget, PasteFailure> {

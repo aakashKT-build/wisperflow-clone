@@ -16,43 +16,43 @@
 <body>
 <main>
 <h1>Set up Murmur</h1>
-<p>Use this walkthrough to check the microphone, record a sample, and try automatic paste in TextEdit.</p>
+<p>Murmur guides you through setup when you first open it. This page explains each step and how to fix common problems.</p>
 <nav aria-label="On this page">
 <ul>
 <li><a href="#install">Install and open</a></li>
 <li><a href="#microphone">Allow the microphone</a></li>
-<li><a href="#record">Make a test recording</a></li>
-<li><a href="#paste">Enable and test automatic paste</a></li>
+<li><a href="#record">Say your first words</a></li>
+<li><a href="#paste">Turn on automatic paste</a></li>
 <li><a href="#help">Troubleshoot</a></li>
 </ul>
 </nav>
 <h2 id="install">Install and open</h2>
-<p>On an Apple Silicon Mac with macOS 15 or later, open the Murmur disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. The setup window opens and shows the active shortcut once the bundled speech model is ready.</p>
+<p>On an Apple Silicon Mac with macOS 15 or later, open the Murmur disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. If you used the app under its earlier name, LocalFlow, quit it so that both do not answer the same shortcut.</p>
 <p>If macOS blocks the first launch, see <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac">Apple’s instructions for opening an app from an unknown developer</a>.</p>
-<h2 id="microphone">1. Allow the microphone</h2>
-<p>Click <strong>Set Up Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. If you previously declined, open <strong>System Settings → Privacy &amp; Security → Microphone</strong> and turn on Murmur. The setup window shows <strong>Microphone access is on</strong> when the installed app has permission.</p>
-<h2 id="record">2. Make a test recording</h2>
-<ol>
-<li>Click <strong>Start Recording</strong> and say “This is a test of Murmur.” The floating recording indicator shows the input level while you talk.</li>
-<li>Click <strong>Stop Recording</strong> and wait for transcription.</li>
-<li>Click <strong>View Transcript…</strong> and check that your sentence appears. The transcript preview also has a Copy button.</li>
-</ol>
-<h2 id="paste">3. Enable and test automatic paste</h2>
-<ol>
-<li>Click <strong>Enable Automatic Paste…</strong> and follow the macOS permission prompt.</li>
-<li>If macOS shows <strong>Accessibility</strong> in <strong>Privacy &amp; Security</strong>, turn on the installed Murmur app. If it shows <strong>System &amp; App Protection Override</strong> and offers <strong>Choose Apps</strong>, select Murmur and choose <strong>TextEdit</strong> as your test app. Set TextEdit to <strong>At Any Time</strong> for unattended insertion. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
-<li>Open a blank TextEdit document and click in the document. Hold the shortcut shown in Murmur, speak, then release. Keep the cursor in the same document while Murmur transcribes. Setup-window recordings are available through the transcript preview.</li>
-</ol>
+<p>Setup opens on the first launch and shows only the steps you still need. You can skip a step. Once setup is finished, Murmur starts in the menu bar without opening a window. Setup returns if a permission goes missing.</p>
+<h2 id="microphone">Allow the microphone</h2>
+<p>Click <strong>Allow Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. Setup moves on when access is on. If you declined earlier, the button opens the Microphone settings page, where you can turn on Murmur.</p>
+<h2 id="record">Say your first words</h2>
+<p>Keep the setup window in front. Hold the key it shows, say a sentence, then let go. Your words appear in the window. You can choose another key from the list.</p>
+<h2 id="paste">Turn on automatic paste</h2>
+<p>Click <strong>Open System Settings…</strong>. The page you need depends on your version of macOS, and setup names the right one.</p>
+<ul>
+<li><strong>Accessibility</strong> or <strong>Device Control and Data Access</strong>: turn on Murmur. If it is not listed, click <strong>+</strong> and choose it from Applications. Setup moves on by itself.</li>
+<li><strong>System &amp; App Protection Override</strong>: click <strong>+</strong>, choose Murmur, then click <strong>Choose Apps</strong>. Add each app you write in and set it to <strong>At Any Time</strong>. Return to setup and click <strong>Continue</strong>. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
+</ul>
+<p>To test it, click in a blank TextEdit document, hold the shortcut, speak, then release. Stay in the same document until the text appears.</p>
 <h2 id="help">Troubleshoot</h2>
 <dl>
 <dt><strong>Holding Fn opens the emoji picker or changes the keyboard language</strong></dt>
 <dd>Open <strong>System Settings → Keyboard</strong> and set <strong>Press 🌐 key to</strong> to <strong>Do Nothing</strong>. If your keyboard has no Fn key, choose another shortcut.</dd>
 <dt><strong>The shortcut does nothing</strong></dt>
-<dd>Try a recording from the setup window first. If that works, choose another shortcut under <strong>Hold to talk</strong> in the setup window, or under <strong>Push-to-Talk Shortcut</strong> in the menu-bar microphone.</dd>
+<dd>Choose <strong>Open Murmur…</strong> from the menu-bar microphone and click <strong>Start Recording</strong>. If that works, choose another shortcut under <strong>Hold to talk</strong> in that window, or under <strong>Push-to-Talk Shortcut</strong> in the menu-bar microphone.</dd>
 <dt><strong>Recording starts, but Murmur hears no speech</strong></dt>
 <dd>Check that the input meter moves while you speak. Check the selected input device in <strong>System Settings → Sound → Input</strong> and try again.</dd>
 <dt><strong>Paste works in TextEdit but not in ChatGPT, Claude, or a browser</strong></dt>
 <dd>If macOS asks you to choose apps, add that app to Murmur’s permissions and set it to <strong>At Any Time</strong>. Click in the message box before you hold the shortcut, release all the shortcut keys, and stay in the same window until transcription finishes.</dd>
+<dt><strong>Paste stopped working after an update</strong></dt>
+<dd>macOS can treat an updated Murmur as a new app, even while its switch looks on. Remove Murmur from the permission list with <strong>−</strong>, then add it again with <strong>+</strong>.</dd>
 <dt><strong>The transcript appears, but the target stays blank</strong></dt>
 <dd>Check the paste permission for that app, then retry in a blank TextEdit document. If the cursor moves before transcription finishes or Murmur cannot identify the original field, use <strong>Copy Last Transcript</strong> in the menu bar and paste with <kbd>⌘V</kbd>.</dd>
 </dl>
