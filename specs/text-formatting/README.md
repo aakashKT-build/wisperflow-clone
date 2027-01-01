@@ -18,6 +18,8 @@ Apart from counting words, including misheard ones, which become list numbers, n
 
 Use fixed rules. Apple’s on-device language model was tried on 2027-01-02 on macOS 27. It turned “I have one dog, two cats and three birds” into a list, put quotation marks around plain sentences, and took 0.3 to 1.3 seconds. It would also limit the feature to Macs with Apple Intelligence.
 
+Keep these rules in Swift. Moving them to Blood, which owns speech recognition and transcript assembly, was considered and declined by the user on 2027-01-02.
+
 ## Verification
 
 `tests/text-format/main.swift` covers lists, quotes and text that must stay unchanged, including output from the real speech model.
