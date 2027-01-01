@@ -28,6 +28,7 @@ The first target is English dictation into ordinary editable fields, with TextEd
 | --- | --- |
 | Local transcription | [Compatible model setup and recorded-audio recognition](specs/local-transcription/README.md) |
 | Dictation session | [Shortcut, microphone, status, and session lifecycle](specs/dictation-session/README.md) |
+| Text formatting | [Numbered lists and quotation marks](specs/text-formatting/README.md) |
 | Text insertion | [Target checks, clipboard, and recovery](specs/text-insertion/README.md) |
 | First-run setup | [One step at a time, shown only until finished](specs/first-run-setup/README.md) |
 

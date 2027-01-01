@@ -40,7 +40,7 @@ app="$scratch/image/Murmur.app"
 xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     -module-cache-path "$repo/.localflow/swift-cache" \
     -import-objc-header "$scratch/MurmurCore.h" \
-    native/Murmur.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift native/FnKey.swift native/Setup.swift \
+    native/Murmur.swift native/Recorder.swift native/Desktop.swift native/Welcome.swift native/FnKey.swift native/Setup.swift native/TextFormat.swift \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
     -o "$app/Contents/MacOS/Murmur"
 cp native/Info.plist "$app/Contents/"

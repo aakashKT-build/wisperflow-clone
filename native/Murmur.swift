@@ -421,7 +421,7 @@ final class MurmurApp: NSObject, NSApplicationDelegate {
             indicator.show("Transcribing", icon: "waveform")
             setStatus("Transcribing")
             worker.async {
-                let result = Result { try self.recognition.transcribe(samples) }
+                let result = Result { TextFormat.apply(try self.recognition.transcribe(samples)) }
                 DispatchQueue.main.async { self.receive(result, destination: destination) }
             }
         } catch {

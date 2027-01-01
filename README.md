@@ -18,7 +18,7 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-Open `Murmur-0.2.1-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts without a window and stays in the Dock and the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
+Open `Murmur-0.2.2-arm64.dmg`, drag **Murmur** into **Applications**, and open it. On first launch, setup takes you through the microphone, a practice sentence, and automatic paste, one step at a time. After that Murmur starts without a window and stays in the Dock and the menu bar, and setup returns only when a permission is missing. Choose **Setup Guide** from the menu-bar microphone for complete instructions and troubleshooting. [Setup walkthrough](docs/setup.html)
 
 Preview builds are signed ad hoc, so macOS can treat each update as a new app. If paste stops after an update, remove Murmur from the permission list with − and add it again.
 
@@ -30,7 +30,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/Murmur-0.2.1-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/Murmur-0.2.2-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/Murmur/Murmur.app"
@@ -58,6 +58,7 @@ This builds the transcription and model-loader fixtures and runs them with netwo
    bash scripts/check-tinyasr.sh
    xcrun swiftc native/FnKey.swift tests/fn-key/main.swift -o .localflow/fn-key-check && .localflow/fn-key-check
    xcrun swiftc native/Setup.swift tests/setup/main.swift -o .localflow/setup-check && .localflow/setup-check
+   xcrun swiftc native/TextFormat.swift tests/text-format/main.swift -o .localflow/text-format-check && .localflow/text-format-check
    ```
 
 4. Review the diff, commit the focused change using your configured Git author, and describe the change and verification in the pull request. Keep generated artifacts and model files out of Git. Use individual attribution in commits and pull requests, with no co-author credits or trailers.
