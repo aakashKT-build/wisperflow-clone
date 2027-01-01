@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up LocalFlow</title>
+<style>
+  :root { color-scheme: light dark; font: 17px/1.6 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 47rem; padding: 2rem 1.25rem 4rem; }
+  h1, h2 { line-height: 1.2; }
+  h2 { margin-top: 2rem; }
+  li + li { margin-top: .4rem; }
+  kbd { font: inherit; font-weight: 650; }
+</style>
+</head>
+<body>
+<main>
+<h1>Set up LocalFlow</h1>
+<p>Use this walkthrough to check the microphone, record a sample, and try automatic paste in TextEdit.</p>
+<nav aria-label="On this page">
+<ul>
+<li><a href="#install">Install and open</a></li>
+<li><a href="#microphone">Allow the microphone</a></li>
+<li><a href="#record">Make a test recording</a></li>
+<li><a href="#paste">Enable and test automatic paste</a></li>
+<li><a href="#help">Troubleshoot</a></li>
+</ul>
+</nav>
+<h2 id="install">Install and open</h2>
+<p>On an Apple Silicon Mac with macOS 15 or later, open the LocalFlow disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. The setup window opens and shows the active shortcut once the bundled speech model is ready.</p>
+<p>If macOS blocks the first launch, see <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac">Apple’s instructions for opening an app from an unknown developer</a>.</p>
+<h2 id="microphone">1. Allow the microphone</h2>
+<p>Click <strong>Set Up Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. If you previously declined, open <strong>System Settings → Privacy &amp; Security → Microphone</strong> and turn on LocalFlow. The setup window shows <strong>Microphone access is on</strong> when the installed app has permission.</p>
+<h2 id="record">2. Make a test recording</h2>
+<ol>
+<li>Click <strong>Start Recording</strong> and say “This is a test of LocalFlow.” The floating recording indicator shows the input level while you talk.</li>
+<li>Click <strong>Stop Recording</strong> and wait for transcription.</li>
+<li>Click <strong>View Transcript…</strong> and check that your sentence appears. The transcript preview also has a Copy button.</li>
+</ol>
+<h2 id="paste">3. Enable and test automatic paste</h2>
+<ol>
+<li>Click <strong>Enable Automatic Paste…</strong> and follow the macOS permission prompt.</li>
+<li>If macOS shows <strong>Accessibility</strong> in <strong>Privacy &amp; Security</strong>, turn on the installed LocalFlow app. If it shows <strong>System &amp; App Protection Override</strong> and offers <strong>Choose Apps</strong>, select LocalFlow and choose <strong>TextEdit</strong> as your test app. Set TextEdit to <strong>At Any Time</strong> for unattended insertion. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
+<li>Open a blank TextEdit document and click in the document. Hold the shortcut shown in LocalFlow, speak, then release. Keep the cursor in the same document while LocalFlow transcribes. Setup-window recordings are available through the transcript preview.</li>
+</ol>
+<h2 id="help">Troubleshoot</h2>
+<dl>
+<dt><strong>The shortcut does nothing</strong></dt>
+<dd>Try a recording from the setup window first. If that works, choose another shortcut under <strong>Push-to-Talk Shortcut</strong> in the menu-bar microphone.</dd>
+<dt><strong>Recording starts, but LocalFlow hears no speech</strong></dt>
+<dd>Check that the input meter moves while you speak. Check the selected input device in <strong>System Settings → Sound → Input</strong> and try again.</dd>
+<dt><strong>The transcript appears, but the target stays blank</strong></dt>
+<dd>Check the paste permission for that app, then retry in a blank TextEdit document. If the cursor moves before transcription finishes or LocalFlow cannot identify the original field, use <strong>Copy Last Transcript</strong> in the menu bar and paste with <kbd>⌘V</kbd>.</dd>
+</dl>
+<p>To reopen this walkthrough, choose <strong>Setup Guide</strong> from the menu-bar microphone.</p>
+</main>
+</body>
+</html>

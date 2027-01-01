@@ -44,6 +44,7 @@ xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
     -o "$app/Contents/MacOS/LocalFlow"
 cp native/Info.plist "$app/Contents/"
+cp docs/setup.html "$app/Contents/Resources/"
 cp .localflow/models/en-ru-uk.tzf .localflow/models/silero_vad.onnx "$app/Contents/Resources/"
 cp .localflow/tinyasr-source/LICENSE "$app/Contents/Resources/TinyASR-LICENSE.txt"
 codesign --force --sign - --timestamp=none "$app"

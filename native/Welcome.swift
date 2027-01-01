@@ -6,13 +6,14 @@ final class WelcomeWindow {
     private let status = NSTextField(wrappingLabelWithString: "Starting LocalFlow…")
     private let record = NSButton(title: "Start Recording", target: nil, action: nil)
     private let transcript = NSButton(title: "View Transcript…", target: nil, action: nil)
+    private let microphoneStatus = NSTextField(labelWithString: "Checking microphone access…")
     private let microphone = NSButton(title: "Set Up Microphone…", target: nil, action: nil)
 
     init(target: AnyObject, microphoneAction: Selector, pasteAction: Selector,
-         recordAction: Selector, transcriptAction: Selector) {
+         recordAction: Selector, transcriptAction: Selector, guideAction: Selector) {
         let content = NSView()
         content.translatesAutoresizingMaskIntoConstraints = false
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 446, height: 317),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 485),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "LocalFlow"
         window.isReleasedWhenClosed = false
@@ -28,10 +29,10 @@ final class WelcomeWindow {
         heading.spacing = 11
         heading.alignment = .centerY
 
-        let guide = NSTextField(wrappingLabelWithString:
-            "Hold the shortcut in a text field to dictate. You can also record here and view the transcript when it is ready.")
-        guide.font = .systemFont(ofSize: 14)
-        guide.textColor = .secondaryLabelColor
+        let pasteHelp = NSTextField(wrappingLabelWithString:
+            "Then try the shortcut in a blank TextEdit document.")
+        pasteHelp.font = .systemFont(ofSize: 14)
+        pasteHelp.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 14, weight: .semibold)
 
         microphone.target = target
@@ -43,21 +44,25 @@ final class WelcomeWindow {
         transcript.action = transcriptAction
         let recordingActions = NSStackView(views: [record, transcript])
         recordingActions.spacing = 10
-        let actions = NSStackView(views: [microphone, paste])
-        actions.spacing = 10
+        let guide = NSButton(title: "Setup Guide", target: target, action: guideAction)
+        let pasteActions = NSStackView(views: [paste, guide])
+        pasteActions.spacing = 10
 
-        let layout = NSStackView(views: [heading, status, guide, recordingActions, actions])
+        let microphoneStep = step("1. Allow the microphone", views: [microphoneStatus, microphone])
+        let recordingStep = step("2. Try a recording", views: [recordingActions])
+        let pasteStep = step("3. Paste in another app", views: [pasteHelp, pasteActions])
+        let layout = NSStackView(views: [heading, status, microphoneStep, recordingStep, pasteStep])
         layout.orientation = .vertical
         layout.alignment = .leading
-        layout.spacing = 15
-        layout.setCustomSpacing(22, after: guide)
+        layout.spacing = 20
         layout.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(layout)
         NSLayoutConstraint.activate([
             layout.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 27),
             layout.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -27),
             layout.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
-            guide.widthAnchor.constraint(equalTo: layout.widthAnchor),
+            pasteStep.widthAnchor.constraint(equalTo: layout.widthAnchor),
+            pasteHelp.widthAnchor.constraint(equalTo: pasteStep.widthAnchor),
             status.widthAnchor.constraint(equalTo: layout.widthAnchor)
         ])
         window.center()
@@ -69,7 +74,18 @@ final class WelcomeWindow {
         record.title = recording ? "Stop Recording" : "Start Recording"
         record.isEnabled = canRecord
         transcript.isEnabled = hasTranscript
+        microphoneStatus.stringValue = microphoneAllowed ? "Microphone access is on." : "Allow microphone access to record."
         microphone.title = microphoneAllowed ? "Microphone Settings…" : "Set Up Microphone…"
+    }
+
+    private func step(_ title: String, views: [NSView]) -> NSStackView {
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 15, weight: .semibold)
+        let section = NSStackView(views: [label] + views)
+        section.orientation = .vertical
+        section.alignment = .leading
+        section.spacing = 8
+        return section
     }
 
     func show() {

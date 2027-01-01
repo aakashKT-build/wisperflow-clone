@@ -99,7 +99,8 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private let indicator = RecordingPanel()
     private lazy var welcome = WelcomeWindow(target: self, microphoneAction: #selector(configureMicrophone),
                                               pasteAction: #selector(enablePaste), recordAction: #selector(toggleRecording),
-                                              transcriptAction: #selector(previewTranscript))
+                                              transcriptAction: #selector(previewTranscript),
+                                              guideAction: #selector(openSetupGuide))
     private var recorder: Recorder?
     private var target: PasteTarget?
     private var recovery: String?
@@ -183,6 +184,10 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         let setup = NSMenuItem(title: "Open Setup Window…", action: #selector(showWelcome), keyEquivalent: "")
         setup.target = self
         menu.addItem(setup)
+
+        let guide = NSMenuItem(title: "Setup Guide", action: #selector(openSetupGuide), keyEquivalent: "")
+        guide.target = self
+        menu.addItem(guide)
 
         let shortcutMenu = NSMenu()
         for (index, shortcut) in Shortcut.all.enumerated() {
@@ -437,6 +442,14 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
             _ = CGRequestPostEventAccess()
         }
         setStatus("Automatic paste needs permission and a supported text field.")
+    }
+
+    @objc private func openSetupGuide() {
+        guard let guide = Bundle.main.url(forResource: "setup", withExtension: "html"),
+              NSWorkspace.shared.open(guide) else {
+            setStatus("The setup guide could not be opened.")
+            return
+        }
     }
 
     @objc private func showWelcome() {
