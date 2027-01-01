@@ -16,7 +16,7 @@ Typing short messages and notes interrupts the user's flow. The user wants to sp
 ## Proposed v0.1 scope
 
 1. Set up the Blood executable and the English TinyASR model and VAD assets locally. After setup, launch and dictate offline.
-2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording and processing in a floating indicator. Put shortcut and recovery actions in the menu bar.
+2. With a cursor in a supported text field, hold the global shortcut to record. Release it to stop capture and transcribe. Show recording and processing in a floating indicator. Show the shortcut and microphone setup in a window on launch. Put shortcut and recovery actions in the menu bar.
 3. Paste the final transcript once into the original focused field when the target can still be verified. Provide a local preview and explicit copy action when automatic insertion is unavailable or skipped.
 4. Keep audio and transcript data in memory, with no app-managed history, telemetry, or audio files. The system clipboard and destination app may retain text the user chooses to insert or copy. Make that behavior clear in setup instructions.
 

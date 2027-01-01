@@ -18,8 +18,8 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-1. Open `LocalFlow-0.1.0-arm64.dmg` and drag **LocalFlow** into **Applications**. This build targets Apple Silicon and macOS 15 or later.
-2. Open **LocalFlow** from Applications. Look for the microphone in the menu bar. This preview is ad hoc signed. If macOS blocks the first launch, see [Apple's instructions for opening an app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
+1. Open `LocalFlow-0.1.1-arm64.dmg` and drag **LocalFlow** into **Applications**. This build targets Apple Silicon and macOS 15 or later.
+2. Open **LocalFlow** from Applications. The setup window shows the active shortcut and microphone controls. Use the menu-bar microphone to reopen setup after closing it. This preview is ad hoc signed. If macOS blocks the first launch, see [Apple's instructions for opening an app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
 3. Put the cursor in a TextEdit document. Hold **Option+Space**. If macOS asks for microphone access, allow it, then hold the shortcut again. The menu shows the active shortcut if Option+Space was already taken.
 4. Speak while the **Recording** indicator is visible. Release to transcribe. For automatic insertion, use **Enable Automatic Paste…** from the menu bar and grant the permissions macOS presents. If automatic insertion is unavailable, choose **Preview Last Transcript…** or **Copy Last Transcript**.
 
@@ -31,7 +31,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.0-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app with an ad hoc signature, and writes `dist/LocalFlow-0.1.1-arm64.dmg`. To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
 ```sh
 bash scripts/check-macos-app.sh "/Volumes/LocalFlow/LocalFlow.app"

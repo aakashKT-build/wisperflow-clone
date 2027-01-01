@@ -97,6 +97,8 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private let recognition = Recognition()
     private let worker = DispatchQueue(label: "localflow.transcription", qos: .userInitiated)
     private let indicator = RecordingPanel()
+    private lazy var welcome = WelcomeWindow(target: self, microphoneAction: #selector(configureMicrophone),
+                                              pasteAction: #selector(enablePaste))
     private var recorder: Recorder?
     private var target: PasteTarget?
     private var recovery: String?
@@ -128,6 +130,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
                                                name: .AVAudioEngineConfigurationChange, object: nil)
         setStatus("Loading speech model")
+        showWelcome()
         worker.async {
             let result = Result { try self.recognition.load() }
             DispatchQueue.main.async {
@@ -142,6 +145,11 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWelcome()
+        return true
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -169,6 +177,10 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         menu.autoenablesItems = false
         statusLabel = NSMenuItem(title: "LocalFlow", action: nil, keyEquivalent: "")
         menu.addItem(statusLabel)
+
+        let setup = NSMenuItem(title: "Open Setup Window…", action: #selector(showWelcome), keyEquivalent: "")
+        setup.target = self
+        menu.addItem(setup)
 
         let shortcutMenu = NSMenu()
         for (index, shortcut) in Shortcut.all.enumerated() {
@@ -408,6 +420,24 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
         setStatus("Automatic paste needs permission and a supported text field.")
     }
 
+    @objc private func showWelcome() {
+        welcome.update(statusLabel.title, microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        welcome.show()
+    }
+
+    @objc private func configureMicrophone() {
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
+            openMicrophoneSettings()
+            return
+        }
+        AVCaptureDevice.requestAccess(for: .audio) { granted in
+            DispatchQueue.main.async {
+                let shortcut = self.shortcutIndex.map { "Hold \((Shortcut.all[$0].title)) to dictate" } ?? "Choose a shortcut"
+                self.setStatus(granted ? shortcut : "Microphone permission is off")
+            }
+        }
+    }
+
     @objc private func openMicrophoneSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
             NSWorkspace.shared.open(url)
@@ -417,6 +447,7 @@ final class LocalFlowApp: NSObject, NSApplicationDelegate {
     private func setStatus(_ text: String) {
         statusLabel.title = text
         statusItem.button?.toolTip = text
+        welcome.update(text, microphoneAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
     }
 
     private func flash(_ text: String, icon: String) {
