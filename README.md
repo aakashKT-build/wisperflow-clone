@@ -24,7 +24,7 @@ You need an Apple Silicon Mac with macOS 15 or later. Download the `.dmg` file f
 
 ### 1. Move Gossip to Applications
 
-Open `Gossip-0.3.1-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there.
+Open `Gossip-0.3.2-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there.
 
 macOS blocks the first launch because Gossip is not notarized by Apple. Close the warning, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about Gossip. See [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
 
@@ -78,7 +78,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Gossip-0.3.1-arm64.dmg`. It signs with a certificate named **Gossip Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Gossip needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Gossip-0.3.2-arm64.dmg`. It signs with a certificate named **Gossip Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Gossip needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
 
 To verify the release, open the disk image and run the packaged-app check against the mounted app:
 
