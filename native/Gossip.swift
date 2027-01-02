@@ -477,7 +477,7 @@ final class GossipApp: NSObject, NSApplicationDelegate {
     @objc private func interrupted() {
         keyHeld = false
         fnHold = FnKeyHold()
-        cancelRecording("Recording ended when the input changed or the Mac locked.")
+        cancelRecording("Recording ended because the Mac locked or went to sleep.")
     }
 
     private func cancelRecording(_ message: String) {
@@ -495,8 +495,24 @@ final class GossipApp: NSObject, NSApplicationDelegate {
     @objc private func audioChanged(_ notification: Notification) {
         guard let engine = notification.object as? AVAudioEngine else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self, engine === self.recorder?.engine else { return }
-            self.interrupted()
+            guard let self, let recorder = self.recorder, engine === recorder.engine else { return }
+            self.restart(recorder)
+        }
+    }
+
+    /// Bluetooth earphones change the input when their microphone opens, and can take a moment to settle.
+    private func restart(_ recorder: Recorder) {
+        guard recorder === self.recorder else { return }
+        guard recorder.restarts < 10 else {
+            interrupted()
+            setStatus("The microphone kept changing. Start recording again.")
+            flash("Microphone changed", icon: "mic.slash")
+            return
+        }
+        do {
+            try recorder.restart()
+        } catch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.restart(recorder) }
         }
     }
 

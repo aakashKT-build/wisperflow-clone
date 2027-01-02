@@ -12,6 +12,8 @@ On shortcut press, check capture readiness and ask the desktop adapter for the f
 
 On shortcut release, stop capture and send the buffered audio to TinyASR once. Show Transcribing while it runs. If the user releases before capture starts, cancel the pending start and close any stream it opened. Holding Fn is the default shortcut. Discard the recording when Fn is tapped for less than 0.3 seconds, another modifier joins it, or the system key count shows typing during the hold. That count is refreshed about twice a second, so a quick combination such as Fn–Arrow may still be transcribed. Ignore key repeats, duplicate releases, and new presses during transcription.
 
+When the audio input changes during capture, reopen the current microphone and keep the audio captured so far. Bluetooth earphones cause such a change each time their microphone opens, because they switch from music to call mode. Open the new input before closing the old one so the earphones stay in call mode. After ten restarts in one recording, stop and say that the microphone changed. Decided 2027-01-03; the earlier behavior cancelled the recording, which made Bluetooth earphones fail almost every time.
+
 Report readiness, shortcut conflicts, permission denial, microphone failure, and no speech in plain language. On cancellation or exit, stop capture, discard in-flight audio or text, and suppress pending paste. Shut down native resources after active work completes.
 
 ## Acceptance criteria
@@ -21,6 +23,7 @@ Report readiness, shortcut conflicts, permission denial, microphone failure, and
 - [ ] Releasing during startup leaves the microphone stopped. Key repeats, duplicate releases, and presses during transcription cannot start another session or trigger a second paste.
 - [ ] Holding the shortcut for two minutes keeps capture active. Releasing it submits the full recording once.
 - [ ] Permission denial or microphone failure allows a clean retry after the problem is resolved.
+- [ ] Dictation works with Bluetooth earphones, and connecting or disconnecting them during a recording keeps the words spoken before and after the change.
 - [ ] Quitting during capture or transcription produces no late paste.
 
 ## Verification
