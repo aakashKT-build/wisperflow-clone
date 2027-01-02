@@ -20,11 +20,11 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-You need an Apple Silicon Mac with macOS 15 or later. Download the `.dmg` file from the [latest release](https://github.com/aakashKT-build/wisperflow-clone/releases/latest), or [build it yourself](#build-and-deploy-a-preview).
+You need an Apple Silicon Mac with macOS 15 or later. **[Download the latest Gossip.dmg](https://github.com/aakashKT-build/wisperflow-clone/releases/latest/download/Gossip.dmg)**, or [build it yourself](#build-and-deploy-a-preview). This link always points to the newest version. See [what changed](https://github.com/aakashKT-build/wisperflow-clone/releases/latest).
 
 ### 1. Move Gossip to Applications
 
-Open `Gossip-0.3.2-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there.
+Open `Gossip.dmg` and drag **Gossip** into **Applications**. Then open it from there.
 
 macOS blocks the first launch because Gossip is not notarized by Apple. Close the warning, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about Gossip. See [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
 
@@ -87,6 +87,10 @@ bash scripts/check-macos-app.sh "/Volumes/Gossip/Gossip.app"
 ```
 
 The packaged-app check verifies the app's signature and runs speech, silence, and repeat recognition with networking denied. For a desktop test, follow the install steps and check the recording waveform, release-to-transcribe behavior, and preview and paste in TextEdit.
+
+### Automatic releases
+
+Every push to `main` runs [the release workflow](.github/workflows/release.yml). It tests, builds and signs Gossip, then publishes `Gossip.dmg` at the permanent download link. If a step fails, the link keeps the previous installer. Pull requests run the same tests and build without using the signing certificate or publishing. Raise the version in `native/Info.plist` when a change deserves a new version number. See the [deployment spec](specs/deployment/README.md).
 
 ## Run the developer fixture
 

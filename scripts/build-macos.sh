@@ -44,12 +44,16 @@ xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
     -o "$app/Contents/MacOS/Gossip"
 cp native/Info.plist "$app/Contents/"
+# The release workflow numbers each build, so two builds of one version can be told apart.
+if [[ -n "${BUILD_NUMBER:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$app/Contents/Info.plist"
+fi
 cp docs/setup.html native/Gossip.icns native/ThirdPartyLicenses.txt "$app/Contents/Resources/"
 cp .localflow/models/en-ru-uk.tzf .localflow/models/silero_vad.onnx "$app/Contents/Resources/"
 cp .localflow/tinyasr-source/LICENSE "$app/Contents/Resources/TinyASR-LICENSE.txt"
 # A fixed certificate keeps the app's identity, so macOS permissions survive updates.
-# The pattern also accepts the certificate made under the app's earlier name, Murmur. Self-signed certificates are not listed as valid.
-identity="$(security find-identity -p codesigning | awk '/"(Gossip|Murmur) Signing?"/ { print $2; exit }')"
+# Prefer the release certificate over the one made under the app's earlier name, Murmur. Self-signed certificates are not listed as valid.
+identity="$(security find-identity -p codesigning | awk '/"Gossip Signing"/ { new = $2 } /"Murmur Signin"/ { old = $2 } END { print new ? new : old }')"
 if [[ -z "$identity" ]]; then
     echo "No Gossip Signing certificate found. Using an ad hoc signature, which loses permissions on update." >&2
 fi

@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Releases run one at a time, so an older build cannot replace a newer one.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  installer:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      BLOOD_TOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Blood and Rust
+        run: |
+          archive="$RUNNER_TEMP/blood.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 --output "$archive" \
+            https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-macos-arm64.tar.gz
+          echo "d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028  $archive" | shasum -a 256 --check
+          mkdir "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          echo "BLOOD_BIN=$RUNNER_TEMP/blood/blood" >> "$GITHUB_ENV"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-apple-darwin
+
+      - name: Prepare the speech library and models
+        run: bash scripts/setup-tinyasr.sh
+
+      - name: Run unit tests
+        run: |
+          check() { xcrun swiftc "native/$1.swift" "tests/$2/main.swift" -o "$RUNNER_TEMP/$2" && "$RUNNER_TEMP/$2"; }
+          check FnKey fn-key
+          check Setup setup
+          check TextFormat text-format
+
+      # Only main uses the certificate. Pull requests build with an ad hoc signature.
+      - name: Load the signing certificate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CERTIFICATE: ${{ secrets.GOSSIP_SIGNING_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.GOSSIP_SIGNING_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build the installer
+        run: |
+          # 0.3.2 was published by hand as build 16.
+          export BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 16))
+          bash scripts/build-macos.sh
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' native/Info.plist)"
+          cp "dist/Gossip-$version-arm64.dmg" "$RUNNER_TEMP/Gossip.dmg"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Check the packaged app
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" "$RUNNER_TEMP/Gossip.dmg"
+          bash scripts/check-macos-app.sh "$RUNNER_TEMP/image/Gossip.app"
+
+      # A different signature would make macOS drop the permissions people granted.
+      - name: Check the signature
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: codesign -dv --verbose=2 "$RUNNER_TEMP/image/Gossip.app" 2>&1 | grep -x 'Authority=Gossip Signing'
+
+      - name: Publish the release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          Download **Gossip.dmg** below. You need an Apple Silicon Mac with macOS 15 or later. The [install steps](https://github.com/$GITHUB_REPOSITORY#install-and-run-the-desktop-preview) explain the first launch and permissions.
+
+          SHA-256: \`$(shasum -a 256 "$RUNNER_TEMP/Gossip.dmg" | cut -d ' ' -f 1)\`
+          NOTES
+          gh release create "v$VERSION-build.$BUILD_NUMBER" "$RUNNER_TEMP/Gossip.dmg" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Gossip $VERSION (build $BUILD_NUMBER)" \
+            --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --latest
