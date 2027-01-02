@@ -18,6 +18,7 @@ Decided on 2027-01-03. Every push to `main` publishes an installer that people c
 - **GitHub Releases instead of a file in Git.** An installer is about 36 MB, and committing each one would grow every clone of the repository.
 - **One release per build instead of replacing a file.** The previous installer stays available, and the permanent link does not break during an upload.
 - **The `Gossip Signing` certificate.** It is self-signed and expires in December 2036. GitHub stores it in the `GOSSIP_SIGNING_P12` and `GOSSIP_SIGNING_PASSWORD` secrets. It replaced an earlier certificate on 2027-01-03, so people who installed 0.3.2 or earlier grant permissions once more. The workflow stops when the app is not signed with it.
+- **The `macos-26` build machine.** GitHub could not assign an `xcode-27` machine on 2027-01-03, a [known problem](https://github.com/actions/runner-images/issues/15616). Gossip finds the macOS 27.3 permission option while it runs, so it does not need the newer SDK.
 - **Not notarized.** Notarization needs a paid Apple Developer account, so macOS blocks the first launch until the user allows it.
 
 ## Limits
