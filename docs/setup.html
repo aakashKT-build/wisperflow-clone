@@ -29,7 +29,7 @@
 </nav>
 <h2 id="install">Install and open</h2>
 <p>On an Apple Silicon Mac with macOS 15 or later, open the Gossip disk image and drag the app into <strong>Applications</strong>. If you are replacing a version, quit it from the menu-bar microphone first. Open the copy in Applications. If you used the app under an earlier name, quit that copy so that both do not answer the same shortcut.</p>
-<p>If macOS blocks the first launch, see <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac">Apple’s instructions for opening an app from an unknown developer</a>.</p>
+<p>macOS blocks the first launch of a downloaded copy because Gossip is not notarized by Apple. Close the warning, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>, and click <strong>Open Anyway</strong>. See <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac">Apple’s instructions for opening an app from an unknown developer</a>.</p>
 <p>Setup opens on the first launch and shows only the steps you still need. You can skip a step. Once setup is finished, Gossip starts without opening a window. Click its icon in the Dock to open it, or use the menu-bar microphone. To keep the icon there when Gossip is closed, right-click it and choose <strong>Options → Keep in Dock</strong>. Setup returns if a permission goes missing.</p>
 <h2 id="microphone">Allow the microphone</h2>
 <p>Click <strong>Allow Microphone…</strong> and choose <strong>Allow</strong> when macOS asks. Setup moves on when access is on. If you declined earlier, the button opens the Microphone settings page, where you can turn on Gossip.</p>
@@ -38,9 +38,18 @@
 <h2 id="paste">Turn on automatic paste</h2>
 <p>Click <strong>Open System Settings…</strong>. The page you need depends on your version of macOS, and setup names the right one.</p>
 <ul>
-<li><strong>Accessibility</strong> or <strong>Device Control and Data Access</strong>: turn on Gossip. If it is not listed, click <strong>+</strong> and choose it from Applications. Setup moves on by itself.</li>
-<li><strong>System &amp; App Protection Override</strong>: click <strong>+</strong>, choose Gossip, then click <strong>Choose Apps</strong>. Add each app you write in and set it to <strong>At Any Time</strong>. Return to setup and click <strong>Continue</strong>. <a href="https://support.apple.com/en-us/149699">Apple’s per-app permission guide</a></li>
+<li><strong>Accessibility</strong> (macOS 15 and 26) or <strong>Device Control and Data Access</strong> (macOS 27.0 to 27.2): turn on Gossip. If it is not listed, click <strong>+</strong> and choose it from Applications. Setup moves on by itself.</li>
+<li><strong>System &amp; App Protection Override</strong> (macOS 27.3 and later): choose the apps Gossip may paste into, as described below.</li>
 </ul>
+<h3 id="choose-apps">Choose the apps Gossip may paste into</h3>
+<ol>
+<li>In <strong>System &amp; App Protection Override</strong>, click <strong>+</strong> and choose Gossip from Applications.</li>
+<li>When macOS asks, click <strong>Choose Apps</strong>. You do not need <strong>Bypass System Protections</strong>, which would give Gossip full control of your Mac.</li>
+<li>Add each app you write in, such as Slack, Notes, or your browser. For a website such as ChatGPT, add the browser you open it in.</li>
+<li>Set the menu next to each app to <strong>At Any Time</strong>. With <strong>Ask First</strong>, macOS asks before Gossip controls that app.</li>
+<li>Return to setup and click <strong>Continue</strong>.</li>
+</ol>
+<p>To add an app later, open the same page, click the <strong>ⓘ</strong> next to Gossip, add the app, and click <strong>Done</strong>. See <a href="https://support.apple.com/en-us/149699">Apple’s guide to these permissions</a>.</p>
 <p>To test it, click in a blank TextEdit document, hold the shortcut, speak, then release. Stay in the same document until the text appears.</p>
 <h2 id="format">Dictate lists and quotes</h2>
 <ul>
@@ -56,7 +65,7 @@
 <dt><strong>Recording starts, but Gossip hears no speech</strong></dt>
 <dd>Check that the input meter moves while you speak. Check the selected input device in <strong>System Settings → Sound → Input</strong> and try again.</dd>
 <dt><strong>Paste works in TextEdit but not in ChatGPT, Claude, or a browser</strong></dt>
-<dd>If macOS asks you to choose apps, add that app to Gossip’s permissions and set it to <strong>At Any Time</strong>. Click in the message box before you hold the shortcut, release all the shortcut keys, and stay in the same window until transcription finishes.</dd>
+<dd>On macOS 27.3 and later, <a href="#choose-apps">add that app to Gossip’s permissions</a> and set it to <strong>At Any Time</strong>. Click in the message box before you hold the shortcut, release all the shortcut keys, and stay in the same window until transcription finishes.</dd>
 <dt><strong>Paste stopped working after an update</strong></dt>
 <dd>macOS can treat an updated Gossip as a new app, even while its switch looks on. Remove Gossip from the permission list with <strong>−</strong>, then add it again with <strong>+</strong>.</dd>
 <dt><strong>The transcript appears, but the target stays blank</strong></dt>

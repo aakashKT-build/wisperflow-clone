@@ -20,11 +20,13 @@ Setup needs internet access to fetch the pinned TinyASR source and model archive
 
 ## Install and run the desktop preview
 
-You need an Apple Silicon Mac with macOS 15 or later. There is no public download yet, so [build the disk image](#build-and-deploy-a-preview) first.
+You need an Apple Silicon Mac with macOS 15 or later. Download the `.dmg` file from the [latest release](https://github.com/aakashKT-build/wisperflow-clone/releases/latest), or [build it yourself](#build-and-deploy-a-preview).
 
 ### 1. Move Gossip to Applications
 
-Open `Gossip-0.3.1-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there. If macOS blocks the first launch, follow [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
+Open `Gossip-0.3.2-arm64.dmg` and drag **Gossip** into **Applications**. Then open it from there.
+
+macOS blocks the first launch because Gossip is not notarized by Apple. Close the warning, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about Gossip. See [Apple’s instructions for apps from unknown developers](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
 
 <img src="docs/images/install.png" width="520" alt="Drag the Gossip icon onto the Applications folder">
 
@@ -36,7 +38,29 @@ Setup shows one step at a time and moves on when macOS reports a permission. The
 | --- | --- | --- |
 | <img src="docs/images/setup-microphone.png" width="270" alt="Setup step with an Allow Microphone button"> | <img src="docs/images/setup-first-words.png" width="270" alt="Setup step showing the Fn shortcut and a practice sentence"> | <img src="docs/images/setup-paste.png" width="270" alt="Setup step with instructions for the paste permission and an Open System Settings button"> |
 
-### 3. Dictate
+### 3. Let Gossip paste into your apps
+
+Gossip needs a macOS permission to type into other apps. Open **System Settings → Privacy & Security**. The page to look for depends on your macOS version, which you can check in **Apple menu → About This Mac**.
+
+| macOS version | Page |
+| --- | --- |
+| 15 and 26 | **Accessibility** |
+| 27.0 to 27.2 | **Device Control and Data Access** |
+| 27.3 and later | **System & App Protection Override** |
+
+**Accessibility or Device Control and Data Access:** turn on **Gossip**. If it is not listed, click **+** and choose it from Applications. This covers every app.
+
+**System & App Protection Override:** choose the apps Gossip may paste into.
+
+1. Click **+** and choose **Gossip** from Applications.
+2. When macOS asks, click **Choose Apps**. You do not need **Bypass System Protections**, which would give Gossip full control of your Mac.
+3. Add each app you write in, such as Slack, Notes, or your browser. For a website such as ChatGPT, add the browser you open it in.
+4. Set the menu next to each app to **At Any Time**. With **Ask First**, macOS asks before Gossip controls that app.
+5. Return to the setup window and click **Continue**.
+
+To add an app later, open the same page, click the **ⓘ** next to Gossip, add the app, and click **Done**. If Gossip works in one app but not in another, the second app is usually missing from this list. See [Apple’s guide to these permissions](https://support.apple.com/en-us/149699).
+
+### 4. Dictate
 
 Click where you want to write, hold **Fn**, speak, then let go. This indicator shows while Gossip listens, and your words appear at the cursor.
 
@@ -54,7 +78,7 @@ After development setup, run:
 bash scripts/build-macos.sh
 ```
 
-The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Gossip-0.3.1-arm64.dmg`. It signs with a certificate named **Gossip Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Gossip needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
+The script builds the Blood recognition library and Swift desktop app, includes the pinned model files, signs the app, and writes `dist/Gossip-0.3.2-arm64.dmg`. It signs with a certificate named **Gossip Signing** when your login keychain has one, and falls back to an ad hoc signature. To create it, open Keychain Access and choose **Certificate Assistant → Create a Certificate…**, then **Self-Signed Root** and **Code Signing**. Only the person who builds Gossip needs it. Keep the private key out of Git. The default certificate lasts one year, and a new one means granting permissions again.
 
 To verify the release, open the disk image and run the packaged-app check against the mounted app:
 

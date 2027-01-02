@@ -44,7 +44,7 @@ xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx15.0 \
     "$scratch/liblocalflow_core.a" .localflow/lib/libtinyasr.a \
     -o "$app/Contents/MacOS/Gossip"
 cp native/Info.plist "$app/Contents/"
-cp docs/setup.html native/Gossip.icns "$app/Contents/Resources/"
+cp docs/setup.html native/Gossip.icns native/ThirdPartyLicenses.txt "$app/Contents/Resources/"
 cp .localflow/models/en-ru-uk.tzf .localflow/models/silero_vad.onnx "$app/Contents/Resources/"
 cp .localflow/tinyasr-source/LICENSE "$app/Contents/Resources/TinyASR-LICENSE.txt"
 # A fixed certificate keeps the app's identity, so macOS permissions survive updates.

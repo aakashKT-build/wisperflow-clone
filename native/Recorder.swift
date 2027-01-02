@@ -3,7 +3,8 @@ import Foundation
 
 /// Captures mono 16 kHz float PCM in memory for a single push-to-talk hold.
 final class Recorder {
-    let engine = AVAudioEngine()
+    private(set) var engine = AVAudioEngine()
+    private(set) var restarts = 0
     private let lock = NSLock()
     private var pcm: [Float] = []
     private var failure: Error?
@@ -60,6 +61,22 @@ final class Recorder {
         }
     }
 
+    /// Reopens the current microphone and keeps the audio captured so far.
+    func restart() throws {
+        restarts += 1
+        let old = engine
+        removeTap()
+        // An error from the old input must not discard the whole recording.
+        lock.lock()
+        failure = nil
+        lock.unlock()
+        engine = AVAudioEngine()
+        // Stop the old engine last: closing the microphone first lets Bluetooth
+        // leave call mode, which would change the input again.
+        defer { old.stop() }
+        try start()
+    }
+
     func level() -> Float {
         lock.lock()
         defer { lock.unlock() }
@@ -80,10 +97,13 @@ final class Recorder {
 
     private func stopEngine() {
         engine.stop()
-        if hasTap {
-            engine.inputNode.removeTap(onBus: 0)
-            hasTap = false
-        }
+        removeTap()
+    }
+
+    private func removeTap() {
+        guard hasTap else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        hasTap = false
     }
 
     private func saveFailure(_ error: Error) {
